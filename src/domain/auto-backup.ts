@@ -20,7 +20,11 @@ export const AUTO_BACKUP_INTERVAL_HOURS = 24;
 /** Settings key holding the ISO timestamp of the last successful auto-backup. */
 export const AUTO_BACKUP_SETTING = 'last_auto_backup_at';
 
+/** How many pre-restore safety files are kept (separate from the daily rotation). */
+export const SAFETY_BACKUP_KEEP = 3;
+
 const PREFIX = 'repz-auto-';
+const SAFETY_PREFIX = 'repz-safety-';
 const SUFFIX = '.json';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -34,6 +38,33 @@ const DAY_MS = 24 * HOUR_MS;
  */
 export function autoBackupFileName(iso: string): string {
   return `${PREFIX}${iso.slice(0, 10)}${SUFFIX}`;
+}
+
+/**
+ * `repz-safety-2026-08-30T05-12-00.json` — written right before a restore wipes
+ * the data. A full timestamp (colons are illegal in Android file names) so it
+ * never collides with the daily file; its own prefix keeps the daily rotation
+ * from counting or pruning it.
+ */
+export function safetyBackupFileName(iso: string): string {
+  return `${SAFETY_PREFIX}${iso.slice(0, 19).replace(/:/g, '-')}${SUFFIX}`;
+}
+
+export function isSafetyBackupFile(name: string): boolean {
+  return name.startsWith(SAFETY_PREFIX) && name.endsWith(SUFFIX);
+}
+
+/** Safety files to delete so only the newest `keep` remain (names sort chronologically). */
+export function safetyBackupsToPrune(names: string[], keep = SAFETY_BACKUP_KEEP): string[] {
+  const mine = names.filter(isSafetyBackupFile).sort();
+  const excess = mine.length - keep;
+  return excess > 0 ? mine.slice(0, excess) : [];
+}
+
+/** Label of a safety file for the restore list: `vor Import 30.08. 05:12` is built from its name. */
+export function safetyBackupLabel(name: string): string {
+  const m = /^repz-safety-(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})/.exec(name);
+  return m ? `Vor dem Einspielen ${m[3]}.${m[2]}. ${m[4]}:${m[5]} (UTC)` : name;
 }
 
 /** Whether a directory entry is one of our auto-backups (never touch foreign files). */

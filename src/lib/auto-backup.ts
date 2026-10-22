@@ -25,6 +25,10 @@ import {
   autoBackupsToPrune,
   isAutoBackupDue,
   isAutoBackupFile,
+  isSafetyBackupFile,
+  safetyBackupFileName,
+  safetyBackupLabel,
+  safetyBackupsToPrune,
 } from '@/domain/auto-backup';
 import { type BackupData, parseBackup, serializeBackup } from '@/domain/backup';
 
@@ -45,19 +49,27 @@ export interface AutoBackupFile {
   size: number;
 }
 
-/** The stored auto-backups, newest first. */
+/** The stored backups, newest first: daily auto-backups, then the pre-restore safety files. */
 export function listAutoBackups(): AutoBackupFile[] {
-  const dir = backupDirectory();
-  return dir
+  const files = backupDirectory()
     .list()
-    .filter((entry): entry is File => entry instanceof File && isAutoBackupFile(entry.name))
-    .map((file) => ({
-      name: file.name,
-      date: file.name.slice('repz-auto-'.length, -'.json'.length),
-      uri: file.uri,
-      size: file.size,
-    }))
-    .sort((a, b) => b.name.localeCompare(a.name));
+    .filter((entry): entry is File => entry instanceof File);
+  const toEntry = (file: File, date: string): AutoBackupFile => ({
+    name: file.name,
+    date,
+    uri: file.uri,
+    size: file.size,
+  });
+  const newestFirst = (a: AutoBackupFile, b: AutoBackupFile) => b.name.localeCompare(a.name);
+  const auto = files
+    .filter((f) => isAutoBackupFile(f.name))
+    .map((f) => toEntry(f, f.name.slice('repz-auto-'.length, -'.json'.length)))
+    .sort(newestFirst);
+  const safety = files
+    .filter((f) => isSafetyBackupFile(f.name))
+    .map((f) => toEntry(f, safetyBackupLabel(f.name)))
+    .sort(newestFirst);
+  return [...auto, ...safety];
 }
 
 /** Read and validate one auto-backup. Throws (German message) when it is unreadable. */
@@ -90,6 +102,29 @@ export async function runAutoBackup(db: SQLiteDatabase, nowIso: string): Promise
 
   await setSetting(db, AUTO_BACKUP_SETTING, nowIso);
   return nowIso;
+}
+
+/**
+ * Snapshot of the current data taken right before a restore replaces it.
+ * Returns the file name so the UI can tell the user where the old state went.
+ * Throws on failure: a restore without its safety net must not proceed.
+ */
+export async function writeSafetyBackup(db: SQLiteDatabase, nowIso: string): Promise<string> {
+  const json = serializeBackup(await exportAllData(db, nowIso));
+  const dir = backupDirectory();
+  const name = safetyBackupFileName(nowIso);
+  const file = new File(dir, name);
+  file.create({ overwrite: true });
+  file.write(json);
+
+  const names = dir
+    .list()
+    .filter((entry): entry is File => entry instanceof File)
+    .map((entry) => entry.name);
+  for (const stale of safetyBackupsToPrune(names)) {
+    new File(dir, stale).delete();
+  }
+  return name;
 }
 
 export async function getLastAutoBackupAt(db: SQLiteDatabase): Promise<string | null> {

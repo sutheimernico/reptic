@@ -15,7 +15,7 @@ import { ThemePicker } from '@/components/theme-picker';
 import { WeekGoalFields } from '@/components/week-goal-fields';
 import { APP_NAME } from '@/constants/app';
 import { Spacing } from '@/constants/theme';
-import { deleteSetting, getGyms, getSetting, NAME_SETTING, setSetting } from '@/db';
+import { deleteSetting, getActiveWorkout, getGyms, getSetting, NAME_SETTING, setSetting } from '@/db';
 import { AUTO_BACKUP_KEEP, formatBackupAge } from '@/domain/auto-backup';
 import type { BackupData } from '@/domain/backup';
 import { formatDuration, formatWeight, plural } from '@/domain/format';
@@ -45,6 +45,7 @@ import {
   listAutoBackups,
   readAutoBackup,
   runAutoBackup,
+  writeSafetyBackup,
 } from '@/lib/auto-backup';
 import { runningBundleLabel } from '@/lib/app-version';
 import { exportBackup, pickBackup, restoreBackup } from '@/lib/backup';
@@ -130,10 +131,12 @@ export default function SettingsScreen() {
   };
 
   /** Shared confirm + replace step for both restore paths (file picker and auto-backup). */
-  const confirmRestore = (data: BackupData, source: string) => {
+  const confirmRestore = async (data: BackupData, source: string) => {
+    // A restore wipes a running workout too — say so, the backup can't contain it.
+    const running = (await getActiveWorkout(db)) !== null;
     Alert.alert(
       'Backup einspielen?',
-      `Ersetzt alle aktuellen Daten durch ${source}:\n${plural(data.exercises.length, 'Übung', 'Übungen')} · ${plural(data.plans.length, 'Plan', 'Pläne')} · ${plural(data.workouts.length, 'Einheit', 'Einheiten')}.`,
+      `Ersetzt alle aktuellen Daten durch ${source}:\n${plural(data.exercises.length, 'Übung', 'Übungen')} · ${plural(data.plans.length, 'Plan', 'Pläne')} · ${plural(data.workouts.length, 'Einheit', 'Einheiten')}.${running ? '\n\nDeine laufende Einheit wird dabei überschrieben.' : ''}\n\nDer aktuelle Stand wird vorher als Sicherung abgelegt.`,
       [
         { text: 'Abbrechen', style: 'cancel' },
         {
@@ -141,9 +144,14 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              // Without the safety file a wrong tap would be unrecoverable, so a failure aborts.
+              const safety = await writeSafetyBackup(db, new Date().toISOString());
               await restoreBackup(db, data);
               loadAll();
-              Alert.alert('Import abgeschlossen', 'Deine Daten wurden ersetzt.');
+              Alert.alert(
+                'Import abgeschlossen',
+                `Deine Daten wurden ersetzt. Der vorherige Stand liegt unter den Sicherungen (${safety}).`,
+              );
             } catch (e) {
               Alert.alert('Import fehlgeschlagen', errorMessage(e));
             }
@@ -163,7 +171,7 @@ export default function SettingsScreen() {
       return;
     }
     if (!data) return; // canceled
-    confirmRestore(data, 'die gewählte Datei');
+    await confirmRestore(data, 'die gewählte Datei');
   };
 
   const onBackupNow = async () => {
@@ -218,7 +226,7 @@ export default function SettingsScreen() {
 
   const onRestoreAuto = async (file: AutoBackupFile) => {
     try {
-      confirmRestore(await readAutoBackup(file.name), `das Backup vom ${file.date}`);
+      await confirmRestore(await readAutoBackup(file.name), `das Backup „${file.date}“`);
     } catch (e) {
       Alert.alert('Backup nicht lesbar', errorMessage(e));
     }

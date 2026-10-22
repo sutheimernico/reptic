@@ -4,6 +4,10 @@ import {
   formatBackupAge,
   isAutoBackupDue,
   isAutoBackupFile,
+  isSafetyBackupFile,
+  safetyBackupFileName,
+  safetyBackupLabel,
+  safetyBackupsToPrune,
 } from '@/domain/auto-backup';
 
 describe('autoBackupFileName', () => {
@@ -112,5 +116,33 @@ describe('formatBackupAge', () => {
 
   it('never claims a backup from the future', () => {
     expect(formatBackupAge('2027-01-01T00:00:00.000Z', now)).toBe('gerade eben');
+  });
+});
+
+describe('safety backups', () => {
+  it('names the file with the full timestamp, distinct from the daily file', () => {
+    const name = safetyBackupFileName('2026-08-30T05:12:09.123Z');
+    expect(name).toBe('repz-safety-2026-08-30T05-12-09.json');
+    expect(name).not.toBe(autoBackupFileName('2026-08-30T05:12:09.123Z'));
+  });
+
+  it('is invisible to the daily rotation and prunes on its own', () => {
+    const names = [
+      'repz-auto-2026-08-01.json',
+      'repz-safety-2026-08-01T10-00-00.json',
+      'repz-safety-2026-08-02T10-00-00.json',
+      'repz-safety-2026-08-03T10-00-00.json',
+      'repz-safety-2026-08-04T10-00-00.json',
+    ];
+    expect(isAutoBackupFile(names[1])).toBe(false);
+    expect(isSafetyBackupFile(names[1])).toBe(true);
+    expect(autoBackupsToPrune(names, 1)).toEqual([]);
+    expect(safetyBackupsToPrune(names, 3)).toEqual(['repz-safety-2026-08-01T10-00-00.json']);
+  });
+
+  it('builds a readable label', () => {
+    expect(safetyBackupLabel('repz-safety-2026-08-30T05-12-09.json')).toBe(
+      'Vor dem Einspielen 30.08. 05:12 (UTC)',
+    );
   });
 });
