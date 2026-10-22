@@ -11,7 +11,7 @@ import { BottomTabInset, Spacing } from '@/constants/theme';
 import { createGym, getGyms, LAST_GYM_SETTING, setSetting } from '@/db';
 import type { Gym } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
-import { showSaveError } from '@/lib/alerts';
+import { showLoadError, showSaveError } from '@/lib/alerts';
 
 export default function GymSelectScreen() {
   const db = useSQLiteContext();
@@ -22,18 +22,20 @@ export default function GymSelectScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getGyms(db).then(setGyms);
+      getGyms(db).then(setGyms).catch(showLoadError);
     }, [db]),
   );
 
-  const select = async (id: number) => {
+  /** Resolves false when the choice could not be stored (the error is already shown). */
+  const select = async (id: number): Promise<boolean> => {
     try {
       await setSetting(db, LAST_GYM_SETTING, String(id));
     } catch (error) {
       showSaveError(error);
-      return;
+      return false;
     }
     router.back();
+    return true;
   };
 
   // Keyboard submit and the button can both fire before the first create has navigated away.
@@ -45,7 +47,12 @@ export default function GymSelectScreen() {
     creating.current = true;
     try {
       const id = await createGym(db, name);
-      await select(id);
+      if (!(await select(id))) {
+        // The gym exists, only picking it failed: list it so it can be tapped, and free the form.
+        creating.current = false;
+        setNewName('');
+        setGyms(await getGyms(db));
+      }
     } catch (error) {
       creating.current = false;
       showSaveError(error);
