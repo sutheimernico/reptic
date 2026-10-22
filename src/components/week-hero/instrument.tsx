@@ -178,7 +178,7 @@ export function InstrumentHero({ model }: { model: HeroModel }) {
           <Tile
             label="CARDIO"
             value={formatWeight(model.km)}
-            sub={`KM / ${model.goalKm} · ${Math.round(model.kmPct * 100)} %`}
+            sub={`KM / ${formatWeight(model.goalKm)} · ${Math.round(model.kmPct * 100)} %`}
             spark={<Spark values={model.weeklyKm} color={c.accent} />}
           />
         ) : null}

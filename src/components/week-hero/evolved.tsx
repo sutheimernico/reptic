@@ -6,7 +6,7 @@ import { CountUp } from '@/components/motion/count-up';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { formatDistance } from '@/domain/format';
+import { formatDistance, formatWeight } from '@/domain/format';
 
 import { formatKg, streakLabel, type HeroModel } from './model';
 import { GoalHint, Ring } from './parts';
@@ -52,7 +52,7 @@ export function EvolvedHero({ model }: { model: HeroModel }) {
             <View style={styles.flex}>
               <ThemedText variant="numeric" style={styles.miniValue}>{formatDistance(model.km)}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={styles.miniLabel}>
-                Cardio, Ziel {model.goalKm}
+                Cardio, Ziel {formatWeight(model.goalKm)}
               </ThemedText>
             </View>
           </View>

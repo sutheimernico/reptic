@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { CountUp } from '@/components/motion/count-up';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
-import { plural, formatDistance } from '@/domain/format';
+import { plural, formatDistance, formatWeight } from '@/domain/format';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
 import { formatKg, type HeroModel } from './model';
@@ -122,12 +122,12 @@ export function ArcadeHero({ model }: { model: HeroModel }) {
           tag="Cardio-Quest"
           tagColor={c.accent2}
           tagTextColor={c.text}
-          title={`${model.goalKm} km Cardio`}
+          title={`${formatWeight(model.goalKm)} km Cardio`}
           pct={model.kmPct}
           barColor={c.accent2}
           done={model.kmPct >= 1}
           delayMs={380}
-          progress={`${formatDistance(model.km).replace(' km', '')} / ${model.goalKm} km`}
+          progress={`${formatDistance(model.km).replace(' km', '')} / ${formatWeight(model.goalKm)} km`}
         />
       ) : null}
       <QuestCard

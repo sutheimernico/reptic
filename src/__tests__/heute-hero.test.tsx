@@ -114,3 +114,20 @@ describe('WeekHero skins', () => {
     await waitFor(() => expect(view.getAllByText(/5 km/).length).toBeGreaterThan(0));
   });
 });
+
+describe.each(['evolved', 'arcade', 'instrument'] as const)('WeekHero km goal (%s)', (variant) => {
+  it('writes a saved decimal goal with a comma', async () => {
+    const gymId = await createGym(db, 'Gym');
+    const run = await createExercise(db, 'Laufband', 'Cardio');
+    const workoutId = await startWorkout(db, [], gymId, new Date().toISOString());
+    const workoutExerciseId = await addWorkoutExercise(db, workoutId, run);
+    await insertSet(db, {
+      workoutId, workoutExerciseId, exerciseId: run, setNumber: 1, weightKg: null, reps: null, distanceKm: 5, durationSec: 1800, done: true,
+    });
+    await finishWorkout(db, workoutId, new Date().toISOString());
+    await setSetting(db, 'week_goal_km', '12.5');
+    const view = await renderHero(variant);
+    await waitFor(() => expect(view.getAllByText(/12,5/).length).toBeGreaterThan(0));
+    expect(view.queryByText(/12\.5/)).toBeNull();
+  });
+});
