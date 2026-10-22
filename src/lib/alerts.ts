@@ -11,3 +11,10 @@ export function showSaveError(error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   Alert.alert('Speichern fehlgeschlagen', detail);
 }
+
+/** Surface a failed DB read: the screen would otherwise just stay empty, with no hint why. */
+export function showLoadError(error: unknown): void {
+  console.error('[db] read failed', error);
+  const detail = error instanceof Error ? error.message : String(error);
+  Alert.alert('Laden fehlgeschlagen', detail);
+}

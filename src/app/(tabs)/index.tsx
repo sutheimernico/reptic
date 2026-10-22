@@ -28,7 +28,7 @@ import { plural } from '@/domain/format';
 import type { Gym, PlanWithExercises, Workout } from '@/domain/types';
 import { useOnResume, useNow } from '@/hooks/use-resume';
 import { useTheme } from '@/hooks/use-theme';
-import { showSaveError } from '@/lib/alerts';
+import { showLoadError, showSaveError } from '@/lib/alerts';
 
 function todayLabel(now: Date): string {
   return now.toLocaleDateString('de-DE', {
@@ -53,15 +53,16 @@ export default function HeuteScreen() {
 
   const load = useCallback(() => {
     refreshNow();
-    getActiveWorkout(db).then(setActive);
-    getPlansWithExercises(db).then(setPlans);
+    getActiveWorkout(db).then(setActive).catch(showLoadError);
+    getPlansWithExercises(db).then(setPlans).catch(showLoadError);
     getWeekOverview(db, new Date()).then(setOverview)
       // The hero is a bonus: if the stats cannot load, the rest of Heute must still work.
       .catch(() => setOverview(null));
     // The "selected" gym IS the persisted last-used one; archived/deleted → none.
     getSetting(db, LAST_GYM_SETTING)
       .then((value) => (value ? getGym(db, Number(value)) : null))
-      .then((g) => setGym(g && !g.archived ? g : null));
+      .then((g) => setGym(g && !g.archived ? g : null))
+      .catch(() => setGym(null));
   }, [db, refreshNow]);
 
   useFocusEffect(useCallback(() => load(), [load]));
@@ -80,6 +81,13 @@ export default function HeuteScreen() {
     if (!gym) return;
     let id: number;
     try {
+      // A tap that lands while the first start is already navigating must not open a second,
+      // orphaned session: the open one is resumed instead.
+      const open = await getActiveWorkout(db);
+      if (open) {
+        router.push({ pathname: '/session/[id]', params: { id: String(open.id) } });
+        return;
+      }
       id = await startWorkout(db, planIds, gym.id, new Date().toISOString());
     } catch (error) {
       showSaveError(error);

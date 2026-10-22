@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +10,7 @@ import { BottomTabInset, Spacing } from '@/constants/theme';
 import { addWorkoutExercise, getExercises } from '@/db';
 import { MUSCLE_GROUPS, type Exercise } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
-import { showSaveError } from '@/lib/alerts';
+import { showLoadError, showSaveError } from '@/lib/alerts';
 
 export default function AddExerciseScreen() {
   const db = useSQLiteContext();
@@ -21,18 +21,25 @@ export default function AddExerciseScreen() {
 
   useEffect(() => {
     let active = true;
-    getExercises(db).then((list) => {
-      if (active) setExercises(list);
-    });
+    getExercises(db)
+      .then((list) => {
+        if (active) setExercises(list);
+      })
+      .catch(showLoadError);
     return () => {
       active = false;
     };
   }, [db]);
 
+  /** A second tap during the back animation added the exercise twice and popped the session too. */
+  const adding = useRef(false);
   const add = async (exerciseId: number) => {
+    if (adding.current) return;
+    adding.current = true;
     try {
       await addWorkoutExercise(db, Number(workoutId), exerciseId);
     } catch (error) {
+      adding.current = false;
       showSaveError(error);
       return;
     }

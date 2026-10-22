@@ -50,7 +50,7 @@ import { INCREMENT_SETTING, parseIncrement } from '@/domain/progression';
 import { isoWeekKey, isoWeekOf } from '@/domain/weeks';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
-import { showSaveError } from '@/lib/alerts';
+import { showLoadError, showSaveError } from '@/lib/alerts';
 import { allGoalsCelebrated, markGoalCelebrated, shouldCelebrateGoal } from '@/lib/celebrations';
 import { haptic } from '@/lib/haptics';
 
@@ -204,8 +204,8 @@ export default function SessionScreen() {
   }, [openId]);
 
   const load = useCallback(() => {
-    getWorkoutExercises(db, workoutId).then(setExercises).catch(showSaveError);
-    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showSaveError);
+    getWorkoutExercises(db, workoutId).then(setExercises).catch(showLoadError);
+    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showLoadError);
     getWorkout(db, workoutId)
       .then((w) => {
         setStartedAt(w?.startedAt ?? null);
@@ -325,7 +325,7 @@ export default function SessionScreen() {
   }, [db]);
 
   const refreshProgress = useCallback(() => {
-    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showSaveError);
+    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showLoadError);
     void checkGoals();
   }, [db, workoutId, checkGoals]);
 

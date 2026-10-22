@@ -34,6 +34,7 @@ import {
 import type { Plan, Workout } from '@/domain/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
+import { showLoadError } from '@/lib/alerts';
 
 type Trend = 'up' | 'down' | 'neutral';
 
@@ -152,7 +153,9 @@ export default function WorkoutSummaryScreen() {
           .filter((p): p is Plan => Boolean(p)),
       );
       setSummary(next);
-    })();
+    })().catch((error) => {
+      if (active) showLoadError(error);
+    });
     return () => {
       active = false;
     };
