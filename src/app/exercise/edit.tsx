@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -52,9 +52,13 @@ export default function ExerciseEditScreen() {
     };
   }, [db, editingId]);
 
+  // Keyboard submit and the button can both fire before the first save has navigated away.
+  const saving = useRef(false);
+
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || saving.current) return;
+    saving.current = true;
     try {
       if (isEditing) {
         await updateExercise(db, editingId, trimmed, group);
@@ -62,6 +66,7 @@ export default function ExerciseEditScreen() {
         await createExercise(db, trimmed, group);
       }
     } catch (error) {
+      saving.current = false;
       showSaveError(error);
       return;
     }

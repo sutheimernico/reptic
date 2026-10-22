@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import {
   NestedReorderableList,
@@ -132,9 +132,13 @@ export default function PlanEditScreen() {
     setSelectedIds((prev) => reorderItems(prev, from, to));
   };
 
+  // Keyboard submit and the button can both fire before the first save has navigated away.
+  const saving = useRef(false);
+
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || saving.current) return;
+    saving.current = true;
     try {
       let planId: number;
       if (isEditing) {
@@ -145,6 +149,7 @@ export default function PlanEditScreen() {
       }
       await setPlanExercises(db, planId, selectedIds);
     } catch (error) {
+      saving.current = false;
       showSaveError(error);
       return;
     }

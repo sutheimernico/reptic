@@ -1,6 +1,6 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -36,13 +36,18 @@ export default function GymSelectScreen() {
     router.back();
   };
 
+  // Keyboard submit and the button can both fire before the first create has navigated away.
+  const creating = useRef(false);
+
   const create = async () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || creating.current) return;
+    creating.current = true;
     try {
       const id = await createGym(db, name);
       await select(id);
     } catch (error) {
+      creating.current = false;
       showSaveError(error);
     }
   };
