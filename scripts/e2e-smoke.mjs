@@ -429,10 +429,11 @@ try {
     await expectVisible(text('Heute rund 10 % leichter starten?'), 'banner copy');
     await click(button('Später', { exact: true }));
     await expectGone(page.getByText('Du warst 16 Tage nicht im Gym'), 'banner gone after Später');
-    kit.dialogMode = 'accept';
+    kit.dialogMode = (message) => message.includes('OK = „Verwerfen“');
     await click(button('Einheit beenden'));
     check(lastDialog().startsWith('Noch kein Satz abgehakt'), 'empty session discarded');
     await expectVisible(button(`Gym: ${GYM}`), 'back on Heute');
+    kit.dialogMode = 'accept';
 
     // Same break, fresh session: this time apply.
     await click(row(PLAN));
