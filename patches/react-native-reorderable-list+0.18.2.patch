@@ -1,0 +1,69 @@
+diff --git a/node_modules/react-native-reorderable-list/lib/commonjs/components/ReorderableListCore.js b/node_modules/react-native-reorderable-list/lib/commonjs/components/ReorderableListCore.js
+index c3c6900..59db827 100644
+--- a/node_modules/react-native-reorderable-list/lib/commonjs/components/ReorderableListCore.js
++++ b/node_modules/react-native-reorderable-list/lib/commonjs/components/ReorderableListCore.js
+@@ -312,6 +312,18 @@ const ReorderableListCore = ({
+     }
+   };
+   const reorder = (fromIndex, toIndex) => {
++    // Reanimated can call the drop animation's callback twice (finished, then
++    // cancelled by the reset below); the second call arrives with draggedIndex
++    // already reset to -1 and must not reach markCells/onReorder.
++    if (
++      fromIndex < 0 ||
++      toIndex < 0 ||
++      fromIndex >= data.length ||
++      toIndex >= data.length
++    ) {
++      return;
++    }
++
+     (0, _reactNativeReanimated.runOnUI)(resetSharedValues)();
+     if (fromIndex !== toIndex) {
+       markCells(fromIndex, toIndex);
+diff --git a/node_modules/react-native-reorderable-list/lib/module/components/ReorderableListCore.js b/node_modules/react-native-reorderable-list/lib/module/components/ReorderableListCore.js
+index a335703..89b3f72 100644
+--- a/node_modules/react-native-reorderable-list/lib/module/components/ReorderableListCore.js
++++ b/node_modules/react-native-reorderable-list/lib/module/components/ReorderableListCore.js
+@@ -304,6 +304,18 @@ const ReorderableListCore = ({
+     }
+   };
+   const reorder = (fromIndex, toIndex) => {
++    // Reanimated can call the drop animation's callback twice (finished, then
++    // cancelled by the reset below); the second call arrives with draggedIndex
++    // already reset to -1 and must not reach markCells/onReorder.
++    if (
++      fromIndex < 0 ||
++      toIndex < 0 ||
++      fromIndex >= data.length ||
++      toIndex >= data.length
++    ) {
++      return;
++    }
++
+     runOnUI(resetSharedValues)();
+     if (fromIndex !== toIndex) {
+       markCells(fromIndex, toIndex);
+diff --git a/node_modules/react-native-reorderable-list/src/components/ReorderableListCore.tsx b/node_modules/react-native-reorderable-list/src/components/ReorderableListCore.tsx
+index 7f1ca89..e74d1c2 100644
+--- a/node_modules/react-native-reorderable-list/src/components/ReorderableListCore.tsx
++++ b/node_modules/react-native-reorderable-list/src/components/ReorderableListCore.tsx
+@@ -505,6 +505,18 @@ const ReorderableListCore = <T,>(
+   };
+ 
+   const reorder = (fromIndex: number, toIndex: number) => {
++    // Reanimated can call the drop animation's callback twice (finished, then
++    // cancelled by the reset below); the second call arrives with draggedIndex
++    // already reset to -1 and must not reach markCells/onReorder.
++    if (
++      fromIndex < 0 ||
++      toIndex < 0 ||
++      fromIndex >= data.length ||
++      toIndex >= data.length
++    ) {
++      return;
++    }
++
+     runOnUI(resetSharedValues)();
+ 
+     if (fromIndex !== toIndex) {
