@@ -49,4 +49,20 @@ describe('chooseAlertButton', () => {
     expect(chosen?.text).toBe('Speichern');
     expect(ask.asked[1]).toContain('OK = „Speichern“');
   });
+
+  it('asks a destructive action last, so a reflexive OK keeps the data', () => {
+    const ask = asker([true]);
+    const chosen = chooseAlertButton(
+      'Noch kein Satz abgehakt',
+      undefined,
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        { text: 'Verwerfen', style: 'destructive' },
+        { text: 'Speichern' },
+      ],
+      ask,
+    );
+    expect(chosen?.text).toBe('Speichern');
+    expect(ask.asked[0]).toContain('OK = „Speichern“');
+  });
 });

@@ -279,10 +279,12 @@ try {
     await goTab('Heute');
     await click(button('Leere Einheit starten'));
     await expectVisible(text('Noch keine Übungen'), 'empty session screen');
-    kit.dialogMode = 'accept'; // first action = "Verwerfen"
+    // "Speichern" is asked first now (destructive actions last), so say yes to "Verwerfen" only.
+    kit.dialogMode = (message) => message.includes('OK = „Verwerfen“');
     await click(button('Einheit beenden'));
     check(lastDialog().startsWith('Noch kein Satz abgehakt'), `discard dialog (got "${lastDialog()}")`);
     await expectVisible(button(`Gym: ${GYM}`), 'back on Heute after discard');
+    kit.dialogMode = 'accept';
     await goTab('Verlauf');
     await page.waitForTimeout(300);
     const rows = vis(page.getByRole('button', { name: new RegExp(`${GYM}.*Übung`) }));

@@ -3,7 +3,8 @@ import { Alert, Platform, type AlertButton } from 'react-native';
 /**
  * Pick the button a browser dialog stands for. `confirm` asks one yes/no
  * question per non-cancel button, in order; the first "yes" wins, and saying
- * no to all of them means cancel. A plain notice (zero or one button) is just
+ * no to all of them means cancel. Destructive buttons are asked last, so a
+ * reflexive OK never throws a session away. A plain notice (zero or one button) is just
  * acknowledged.
  */
 export function chooseAlertButton(
@@ -14,7 +15,10 @@ export function chooseAlertButton(
 ): AlertButton | undefined {
   const text = message ? `${title}\n\n${message}` : title;
   const list = buttons ?? [];
-  const actions = list.filter((b) => b.style !== 'cancel');
+  const actions = [
+    ...list.filter((b) => b.style !== 'cancel' && b.style !== 'destructive'),
+    ...list.filter((b) => b.style === 'destructive'),
+  ];
   const cancel = list.find((b) => b.style === 'cancel');
   if (actions.length === 0 || (actions.length === 1 && !cancel)) {
     ask.alert(text);

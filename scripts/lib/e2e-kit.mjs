@@ -54,7 +54,10 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
   const dialogs = [];
   page.on('dialog', async (d) => {
     dialogs.push({ type: d.type(), message: d.message() });
-    if (k.dialogMode === 'accept') await d.accept();
+    // dialogMode may also be a predicate on the dialog text, to accept one specific action.
+    const accept =
+      typeof k.dialogMode === 'function' ? k.dialogMode(d.message()) : k.dialogMode === 'accept';
+    if (accept) await d.accept();
     else await d.dismiss();
   });
   const lastDialog = () => dialogs[dialogs.length - 1]?.message ?? '';
