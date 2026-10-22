@@ -57,6 +57,7 @@ describe('theme switch inside a running session', () => {
     await waitFor(() => expect(view.getByLabelText('Satz 1 erledigt')).toBeTruthy());
 
     await fireEvent.changeText(view.getByLabelText('KG'), '82,5');
+    await fireEvent.changeText(view.getByLabelText('WDH'), '8');
     const realNow = Date.now();
     const now = jest.spyOn(Date, 'now').mockReturnValue(realNow);
     try {

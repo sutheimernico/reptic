@@ -398,7 +398,11 @@ export function SetEditor({
         onChangedRef.current?.();
       }
     })()
-      .catch(showSaveError)
+      .catch((error) => {
+        // Folded shut or removed mid-load: the remaining seed writes hit a deleted row, which is
+        // expected and nothing to alert about.
+        if (active) showSaveError(error);
+      })
       .finally(loaded);
     return () => {
       active = false;
@@ -440,11 +444,31 @@ export function SetEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [breakApplyToken]);
 
+  /** Record kinds for a ticked row: everything before, plus the other sets ticked right now. */
+  const recordsOf = (row: Row, list: Row[]): PrKind[] => {
+    const bar = list
+      .filter((r) => r.done && r.id !== row.id)
+      .reduce((bests, r) => withSet(bests, fieldsOf(r)), baseBestsRef.current);
+    return detectPersonalRecords(fieldsOf(row), bar);
+  };
+
   const setField = (id: number, field: TextField, value: string) => {
     if (field === 'weightText') editedWeights.current.add(id);
     const next = rowsRef.current.map((r) => (r.id === id ? { ...r, [field]: value } : r));
     commitRows(next);
     void save(id).catch(showSaveError);
+    // A correction on a ticked set re-judges its badge quietly: reps typed after the tick can
+    // earn one, a typo that earned one (800 instead of 80) loses it. No shout for an edit.
+    const row = next.find((r) => r.id === id);
+    if (row?.done) {
+      const kinds = recordsOf(row, next);
+      setRecords((prev) => {
+        const updated = new Map(prev);
+        if (kinds.length > 0) updated.set(id, kinds);
+        else updated.delete(id);
+        return updated;
+      });
+    }
   };
 
   /** Show the time as it was stored: "32" becomes "32:00", "1:75" (not a time) clears. */
@@ -456,9 +480,26 @@ export function SetEditor({
   };
 
   const toggleDone = (row: Row) => {
-    const latest = rowsRef.current.find((r) => r.id === row.id) ?? row;
+    let latest = rowsRef.current.find((r) => r.id === row.id) ?? row;
     const next = !latest.done;
-    commitRows(rowsRef.current.map((r) => (r.id === row.id ? { ...r, done: next } : r)));
+    if (next && !isCardio && latest.repsText.trim() === '') {
+      // Ticking with the reps left empty means "as last time": take them from the reference line.
+      // Without reps the set would show as done here but count nowhere — summary, history,
+      // volume and the next session's prefill all skip it.
+      const lastReps = prior[rowsRef.current.findIndex((r) => r.id === row.id)]?.reps;
+      if (lastReps != null) latest = { ...latest, repsText: String(lastReps) };
+    }
+    if (next && !isPerformed(fieldsOf({ ...latest, done: true }))) {
+      Alert.alert(
+        isCardio ? 'Noch nichts eingetragen' : 'Wiederholungen fehlen',
+        isCardio
+          ? 'Trag Kilometer oder Zeit ein, dann kannst du den Satz abhaken.'
+          : 'Trag ein, wie viele Wiederholungen du geschafft hast, dann kannst du den Satz abhaken.',
+      );
+      return;
+    }
+    const ticked = { ...latest, done: next };
+    commitRows(rowsRef.current.map((r) => (r.id === row.id ? ticked : r)));
     void save(row.id)
       .then(() => onChangedRef.current?.())
       .catch(showSaveError);
@@ -476,10 +517,7 @@ export function SetEditor({
 
     // The bar is everything before plus the other sets ticked right now, so the
     // second set of a session compares against the first.
-    const bar = rowsRef.current
-      .filter((r) => r.done && r.id !== row.id)
-      .reduce((bests, r) => withSet(bests, fieldsOf(r)), baseBestsRef.current);
-    const kinds = detectPersonalRecords(fieldsOf(latest), bar);
+    const kinds = recordsOf(ticked, rowsRef.current);
     if (kinds.length === 0) return;
 
     setRecords((prev) => new Map(prev).set(row.id, kinds));
@@ -493,6 +531,10 @@ export function SetEditor({
 
   const addSet = async () => {
     try {
+      // Tapped while the first load still seeds: counting rows now would reuse set 1's number
+      // or skip the seeding, and the load would then overwrite the added row.
+      await readyRef.current;
+      if (!mountedRef.current) return;
       const index = rowsRef.current.length;
       const prev = rowsRef.current[index - 1];
       const priorAt = prior[index];

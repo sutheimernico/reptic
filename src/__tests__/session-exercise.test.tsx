@@ -210,6 +210,7 @@ describe('sets in the session', () => {
   it('starts the rest timer when a set is ticked, not when it is un-ticked', async () => {
     const { view } = await openExercise();
 
+    await fireEvent.changeText(view.getByLabelText('WDH'), '10');
     await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
     await waitFor(() => expect(view.getByText(/^Pause /)).toBeTruthy());
 
@@ -251,8 +252,52 @@ describe('sets in the session', () => {
     const { view } = await openExercise();
 
     await waitFor(() => expect(view.getByText('0/1 Sätze')).toBeTruthy());
+    await fireEvent.changeText(view.getByLabelText('WDH'), '10');
     await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
     await waitFor(() => expect(view.getByText('1/1 Sätze')).toBeTruthy());
+  });
+
+  it('ticking with empty reps takes them from last time', async () => {
+    await pastSession(1, 80, 8);
+    const { view, workoutExerciseId } = await openExercise();
+
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    expect(view.getByLabelText('WDH').props.value).toBe('8');
+    await waitFor(async () => {
+      const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
+      expect(saved).toMatchObject({ reps: 8, done: true });
+    });
+  });
+
+  it('refuses the tick when there are no reps and nothing to take from last time', async () => {
+    const alert = spyOnAlert();
+    const { view } = await openExercise();
+
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    expect(alert).toHaveBeenCalledWith('Wiederholungen fehlen', expect.any(String));
+    expect(view.getByLabelText('Satz 1 erledigt').props.accessibilityState.checked).toBe(false);
+    alert.mockRestore();
+  });
+
+  it('re-judges the record badge when a ticked set is corrected', async () => {
+    await pastSession(1, 80, 8);
+    await pastSession(2, 80, 8);
+    await pastSession(3, 80, 8);
+    const { view } = await openExercise();
+
+    // A typo earns a badge; correcting it takes the badge back.
+    await fireEvent.changeText(view.getByLabelText('KG'), '800');
+    await fireEvent.changeText(view.getByLabelText('WDH'), '8');
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+    await waitFor(() => expect(view.getByText('PR')).toBeTruthy());
+    await fireEvent.changeText(view.getByLabelText('KG'), '80');
+    await waitFor(() => expect(view.queryByText('PR')).toBeNull());
+
+    // Reps typed after the tick can still earn one.
+    await fireEvent.changeText(view.getByLabelText('WDH'), '12');
+    await waitFor(() => expect(view.getByText('PR')).toBeTruthy());
   });
 
   it('keeps only one exercise open at a time', async () => {
