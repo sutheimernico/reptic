@@ -15,9 +15,9 @@
     },
     "android": {
       "package": "io.github.sutheimernico.reptic",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
-        "backgroundColor": "#0B0D14",
+        "backgroundColor": "#8A58FB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
