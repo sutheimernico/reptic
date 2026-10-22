@@ -32,6 +32,9 @@ export default function ExerciseEditScreen() {
   const [name, setName] = useState('');
   const [group, setGroup] = useState<MuscleGroup>('Brust');
   const [hasHistory, setHasHistory] = useState(false);
+  // The group as stored: strength sets and cardio fields are different columns, so with history
+  // the exercise may not cross between Cardio and the rest (its sets would vanish from the views).
+  const [savedGroup, setSavedGroup] = useState<MuscleGroup | null>(null);
   const [archived, setArchived] = useState(false);
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export default function ExerciseEditScreen() {
       if (active && exercise) {
         setName(exercise.name);
         setGroup(exercise.muscleGroup);
+        setSavedGroup(exercise.muscleGroup);
         setHasHistory(history);
         setArchived(exercise.archived);
       }
@@ -54,6 +58,9 @@ export default function ExerciseEditScreen() {
 
   // Keyboard submit and the button can both fire before the first save has navigated away.
   const saving = useRef(false);
+
+  const crossesCardio = (muscleGroup: MuscleGroup) =>
+    hasHistory && savedGroup !== null && (muscleGroup === 'Cardio') !== (savedGroup === 'Cardio');
 
   const save = async () => {
     const trimmed = name.trim();
@@ -143,12 +150,14 @@ export default function ExerciseEditScreen() {
           <View style={styles.chips}>
             {MUSCLE_GROUPS.map((muscleGroup) => {
               const active = muscleGroup === group;
+              const locked = crossesCardio(muscleGroup);
               return (
                 <Pressable
                   key={muscleGroup}
                   onPress={() => setGroup(muscleGroup)}
+                  disabled={locked}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
+                  accessibilityState={{ selected: active, disabled: locked }}
                   accessibilityLabel={muscleGroup}
                   style={[
                     styles.chip,
@@ -156,6 +165,7 @@ export default function ExerciseEditScreen() {
                       borderRadius: shape.radius.md,
                       borderColor: active ? c.accent : c.border,
                       backgroundColor: active ? c.backgroundSelected : c.card,
+                      opacity: locked ? 0.4 : 1,
                     },
                   ]}>
                   <ThemedText type="small" style={{ color: active ? c.accent : c.text }}>
@@ -165,6 +175,11 @@ export default function ExerciseEditScreen() {
               );
             })}
           </View>
+          {hasHistory && savedGroup !== null ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.groupLabel}>
+              Kraft ↔ Cardio lässt sich nicht mehr ändern, weil es schon Sätze gibt.
+            </ThemedText>
+          ) : null}
         </View>
 
         <Button label="Speichern" icon="checkmark" onPress={save} disabled={!name.trim()} />

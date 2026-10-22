@@ -112,6 +112,49 @@ describe('exercise editor', () => {
   });
 });
 
+describe('muscle group with history', () => {
+  async function usedExercise(group: 'Brust' | 'Cardio') {
+    const gymId = await createGym(db, 'Gym');
+    const id = await createExercise(db, 'Übung', group);
+    const workoutId = await startWorkout(db, [], gymId, '2026-08-01T10:00:00.000Z');
+    await addWorkoutExercise(db, workoutId, id);
+    return id;
+  }
+
+  it('does not let a used strength exercise become Cardio', async () => {
+    const id = await usedExercise('Brust');
+    const view = await openEditor(id);
+    await waitFor(() => expect(view.getByText(/Kraft ↔ Cardio lässt sich nicht mehr ändern/)).toBeTruthy());
+    await fireEvent.press(view.getByLabelText('Cardio'));
+    await fireEvent.press(view.getByText('Speichern'));
+    await waitFor(async () => expect((await getExercise(db, id))?.muscleGroup).toBe('Brust'));
+  });
+
+  it('does not let a used Cardio exercise become strength, but allows moves within strength', async () => {
+    const cardio = await usedExercise('Cardio');
+    const view = await openEditor(cardio);
+    await waitFor(() => expect(view.getByText(/Kraft ↔ Cardio/)).toBeTruthy());
+    await fireEvent.press(view.getByLabelText('Rücken'));
+    await fireEvent.press(view.getByText('Speichern'));
+    await waitFor(async () => expect((await getExercise(db, cardio))?.muscleGroup).toBe('Cardio'));
+
+    const strength = await usedExercise('Brust');
+    const again = await openEditor(strength);
+    await waitFor(() => expect(again.getAllByText(/Kraft ↔ Cardio/).length).toBeGreaterThan(0));
+    await fireEvent.press(again.getAllByLabelText('Rücken').at(-1)!);
+    await fireEvent.press(again.getAllByText('Speichern').at(-1)!);
+    await waitFor(async () => expect((await getExercise(db, strength))?.muscleGroup).toBe('Rücken'));
+  });
+
+  it('still allows switching an unused exercise to Cardio', async () => {
+    const id = await createExercise(db, 'Neu', 'Brust');
+    const view = await openEditor(id);
+    await fireEvent.press(view.getByLabelText('Cardio'));
+    await fireEvent.press(view.getByText('Speichern'));
+    await waitFor(async () => expect((await getExercise(db, id))?.muscleGroup).toBe('Cardio'));
+  });
+});
+
 describe('gym editor', () => {
   it('archives when a workout appeared after the editor loaded', async () => {
     const id = await createGym(db, 'Studio');
