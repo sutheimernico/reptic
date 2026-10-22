@@ -60,9 +60,17 @@ export default function GymEditScreen() {
     router.back();
   };
 
-  const confirmRemove = () => {
+  const confirmRemove = async () => {
     if (editingId === null) return;
-    const archive = hasWorkouts;
+    // Re-read instead of trusting `hasWorkouts`: it starts false and a tap before the load
+    // finished would offer a delete that the foreign key then rejects.
+    let archive: boolean;
+    try {
+      archive = await gymHasWorkouts(db, editingId);
+    } catch (error) {
+      showSaveError(error);
+      return;
+    }
     Alert.alert(
       archive ? 'Gym archivieren?' : 'Gym löschen?',
       archive

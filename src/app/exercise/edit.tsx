@@ -73,9 +73,17 @@ export default function ExerciseEditScreen() {
     router.back();
   };
 
-  const confirmRemove = () => {
+  const confirmRemove = async () => {
     if (editingId === null) return;
-    const archive = hasHistory;
+    // Re-read instead of trusting `hasHistory`: it starts false and a tap before the load
+    // finished would offer a delete that the foreign key then rejects.
+    let archive: boolean;
+    try {
+      archive = await exerciseHasHistory(db, editingId);
+    } catch (error) {
+      showSaveError(error);
+      return;
+    }
     Alert.alert(
       archive ? 'Übung archivieren?' : 'Übung löschen?',
       archive

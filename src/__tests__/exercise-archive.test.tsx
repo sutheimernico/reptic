@@ -9,6 +9,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import ExercisesScreen from '@/app/(tabs)/exercises';
 import ExerciseEditScreen from '@/app/exercise/edit';
+import GymEditScreen from '@/app/gym/edit';
 import {
   addWorkoutExercise,
   createExercise,
@@ -16,6 +17,7 @@ import {
   finishWorkout,
   getExercise,
   getExercises,
+  getGym,
   insertSet,
   setExerciseArchived,
   startWorkout,
@@ -71,6 +73,20 @@ describe('exercise editor', () => {
     await waitFor(async () => expect((await getExercise(db, id))?.archived).toBe(true));
   });
 
+  it('archives when history appeared after the editor loaded (no raw foreign-key error)', async () => {
+    const gymId = await createGym(db, 'Gym');
+    const id = await createExercise(db, 'Bankdrücken', 'Brust');
+    const view = await openEditor(id); // loaded while the exercise had no history
+    const workoutId = await startWorkout(db, [], gymId, '2026-08-01T10:00:00.000Z');
+    await addWorkoutExercise(db, workoutId, id);
+
+    await fireEvent.press(view.getByText('Löschen'));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.calls.at(-1)?.[0]).toBe('Übung archivieren?');
+    await pressAlertButton(alert, 'Archivieren');
+    await waitFor(async () => expect((await getExercise(db, id))?.archived).toBe(true));
+  });
+
   it('reactivates an archived exercise', async () => {
     const id = await createExercise(db, 'Alt', 'Beine');
     await setExerciseArchived(db, id, true);
@@ -93,6 +109,22 @@ describe('exercise editor', () => {
       const names = (await getExercises(db)).map((e) => e.name);
       expect(names).toContain('Klimmzüge');
     });
+  });
+});
+
+describe('gym editor', () => {
+  it('archives when a workout appeared after the editor loaded', async () => {
+    const id = await createGym(db, 'Studio');
+    setRouteParams({ id: String(id) });
+    const view = await renderWithProviders(<GymEditScreen />);
+    await waitFor(() => expect(view.getByLabelText('Name')).toBeTruthy());
+    await startWorkout(db, [], id, '2026-08-01T10:00:00.000Z');
+
+    await fireEvent.press(view.getByText('Löschen'));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.calls.at(-1)?.[0]).toBe('Gym archivieren?');
+    await pressAlertButton(alert, 'Archivieren');
+    await waitFor(async () => expect((await getGym(db, id))?.archived).toBe(true));
   });
 });
 
