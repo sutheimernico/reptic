@@ -170,6 +170,30 @@ describe('exercise progress', () => {
     expect(JSON.stringify(view.toJSON())).toMatch(/"(Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez) \d{2}"/);
   });
 
+  it('keeps the month axis anchored when the gym filter hides the earliest sessions', async () => {
+    await logSession(gymA, 300, 50); // only exists in gym A, long before the gym-B sessions
+    const bDays = [100, 80, 60, 40, 20];
+    for (const [i, d] of bDays.entries()) await logSession(gymB, d, 60 + i * 2.5);
+    const view = await renderScreen();
+    await waitFor(() => expect(view.getByLabelText('Hotel-Gym')).toBeTruthy());
+    await fireEvent.press(view.getByLabelText('Hotel-Gym'));
+    const chart = await waitFor(() => view.getByLabelText('Kraftverlauf mit Prognose'));
+    await fireEvent(chart, 'layout', { nativeEvent: { layout: { width: 600, height: 210 } } });
+
+    const names = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+    const first = new Date(Date.now() - 100 * 86_400_000);
+    const last = new Date(Date.now() - 20 * 86_400_000);
+    const expected: string[] = [];
+    for (let m = new Date(first.getFullYear(), first.getMonth() + 1, 1); m <= last; m.setMonth(m.getMonth() + 1)) {
+      expected.push(names[m.getMonth()]);
+    }
+    // Month labels are SVG text; extract them from the tree (never print the whole tree).
+    const labels = [...JSON.stringify(view.toJSON()).matchAll(/"content":"(Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)"/g)].map(
+      (m) => m[1],
+    );
+    expect(labels).toEqual(expected);
+  });
+
   it('reports a failed strength load instead of leaving a rejected promise', async () => {
     await seedEight();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

@@ -150,10 +150,13 @@ export function StrengthInsights({
     write.catch(showSaveError);
   };
 
-  const series = useMemo(
-    () => applyGymFilter(strengthSeries(history ?? [], metric.key), filter),
-    [history, filter, metric.key],
+  // dayIndex is counted from the first session of ALL gyms, so the chart's time axis has to
+  // start there too, even when the gym filter hides that session.
+  const fullSeries = useMemo(
+    () => strengthSeries(history ?? [], metric.key),
+    [history, metric.key],
   );
+  const series = useMemo(() => applyGymFilter(fullSeries, filter), [fullSeries, filter]);
   const forecast = useMemo(() => fitForecast(series), [series]);
 
   useEffect(() => {
@@ -239,7 +242,7 @@ export function StrengthInsights({
             points={visible}
             curve={fit?.curve ?? []}
             plateauKg={fit?.plateauKg ?? null}
-            originDate={series[0].date}
+            originDate={fullSeries[0].date}
           />
           {fit && fit.curve.length > 0 ? (
             <View style={styles.legend}>
