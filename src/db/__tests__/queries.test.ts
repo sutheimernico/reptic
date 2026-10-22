@@ -22,6 +22,7 @@ import {
   getExerciseBests,
   getFinishedWorkoutSummaries,
   getLastSetsForExercise,
+  getPlanExerciseIds,
   getPreviousSamePlanWorkout,
   getSessionMuscleTotals,
   getSessionRecordInputs,
@@ -437,6 +438,24 @@ describe('backup round-trip', () => {
     expect(after.gyms.map((g) => g.name)).toEqual(['Neu']);
     expect(after.workouts).toHaveLength(1);
     expect(after.workoutSets.map((s) => s.weightKg)).toEqual([20]);
+  });
+});
+
+describe('setPlanExercises', () => {
+  it('keeps archived exercises at the end when the plan is saved again', async () => {
+    const db = await freshDb();
+    const a = await createExercise(db, 'A', 'Brust');
+    const b = await createExercise(db, 'B', 'Brust');
+    const c = await createExercise(db, 'C', 'Brust');
+    const plan = await createPlan(db, 'Push', '#FF0000');
+    await setPlanExercises(db, plan, [a, b, c]);
+    await setExerciseArchived(db, b, true);
+
+    await setPlanExercises(db, plan, [c, a]); // what the editor sends: visible ones only
+    expect(await getPlanExerciseIds(db, plan)).toEqual([c, a]);
+
+    await setExerciseArchived(db, b, false);
+    expect(await getPlanExerciseIds(db, plan)).toEqual([c, a, b]);
   });
 });
 
