@@ -155,6 +155,32 @@ try {
     check(!(await order()).includes(cur[0]), `"${cur[0]}" removed via the button`);
   });
 
+  await step('plan editor: long-press drag reorders without errors', async () => {
+    await click(button('Einheit beenden'));
+    await settle(800);
+    await click(button('Fertig'));
+    await goTab('Pläne');
+    await click(row(PLAN));
+    const handle = (n) =>
+      page.getByLabel(`„${n}" zum Umsortieren gedrückt halten und ziehen`, { exact: true }).filter({ visible: true }).last();
+    const names = async () => {
+      const out = [];
+      for (const n of NAMES) {
+        const box = await handle(n).boundingBox();
+        if (box) out.push({ n, y: box.y });
+      }
+      return out.sort((a, b) => a.y - b.y).map((e) => e.n);
+    };
+    const before = await names();
+    const h = await handle(before[0]).boundingBox();
+    const last = await handle(before[before.length - 1]).boundingBox();
+    await stroke(h.x + 40, h.y + h.height / 2, h.x + 40, last.y + last.height * 0.9, { holdMs: 300, steps: 24 });
+    await settle(900);
+    const after = await names();
+    check(JSON.stringify(after) !== JSON.stringify(before), `plan order changed (before ${before}, after ${after})`);
+    check(problems.length === 0, `no errors: ${problems.join(' | ')}`);
+  });
+
   await step('no console/page errors', async () => {
     check(problems.length === 0, problems.join(' | '));
   });
