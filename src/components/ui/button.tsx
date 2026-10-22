@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRef } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,7 +18,11 @@ type Variant = 'primary' | 'secondary' | 'danger';
 
 interface ButtonProps {
   label: string;
-  onPress?: () => void;
+  /**
+   * May return a promise: the button then ignores further presses until it settles, so a
+   * double tap cannot save, start or create anything twice.
+   */
+  onPress?: () => void | Promise<unknown>;
   variant?: Variant;
   disabled?: boolean;
   loading?: boolean;
@@ -41,6 +46,22 @@ export function Button({
   const foreground = variant === 'secondary' ? c.text : c.onAccent;
   // Arcade outlines every button in ink; other themes only outline the secondary one.
   const borderColor = variant === 'secondary' || shape.shadow === 'hard' ? c.border : 'transparent';
+  // A ref, not state: it blocks the second press of a double tap without a visual flicker
+  // on writes that finish within a frame or two.
+  const busyRef = useRef(false);
+  const handlePress = () => {
+    if (!onPress || busyRef.current) return;
+    const result = onPress();
+    if (!(result instanceof Promise)) return;
+    busyRef.current = true;
+    void result
+      .catch(() => {
+        // The handler reports its own errors; this only releases the button.
+      })
+      .finally(() => {
+        busyRef.current = false;
+      });
+  };
   const isDisabled = disabled || loading;
   const hasShadow = variant !== 'secondary' && !isDisabled;
   // While the Android hard-shadow frame is active it owns the caller's layout style.
@@ -49,7 +70,7 @@ export function Button({
   return (
     <ShadowFrame radius={shape.radius.md} style={style} enabled={hasShadow}>
       <Pressable
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
         accessibilityRole="button"
         style={({ pressed }) => [
