@@ -22,18 +22,23 @@ describe('importFriendCard', () => {
     for (const w of ['2026-W34', '2026-W35', '2026-W36', '2026-W40']) {
       await importFriendCard(db, card(`F${w}`, w), me, now);
     }
-    const kept = (await getFriendCards(db)).map((f) => f.card.w).sort();
+    const kept = (await getFriendCards(db, now)).map((f) => f.card.w).sort();
     expect(kept).toEqual(['2026-W36', '2026-W40']);
   });
 
   it('treats the own card (same name, week and numbers) as own', async () => {
     expect(await importFriendCard(db, { ...me.card, n: ' nico ' }, me, now)).toBe('own');
-    expect(await getFriendCards(db)).toHaveLength(0);
+    expect(await getFriendCards(db, now)).toHaveLength(0);
   });
 
   it('accepts a friend who shares my name when the numbers differ', async () => {
     expect(await importFriendCard(db, card('Nico', '2026-W43', 1), me, now)).toBe('added');
-    expect(await getFriendCards(db)).toHaveLength(1);
+    expect(await getFriendCards(db, now)).toHaveLength(1);
+  });
+
+  it('does not store a card older than the window', async () => {
+    expect(await importFriendCard(db, card('Alt', '2026-W30'), me, now)).toBe('stale');
+    expect(await getFriendCards(db, now)).toHaveLength(0);
   });
 
   it('accepts the own name for another week as a normal card', async () => {
@@ -42,6 +47,15 @@ describe('importFriendCard', () => {
 });
 
 describe('getFriendCards', () => {
+  it('hides cards older than the retention window even though nothing purged them', async () => {
+    const stored = [
+      { card: card('Alt', '2026-W30'), importedAt: '2026-07-27T10:00:00.000Z' },
+      { card: card('Neu', '2026-W42'), importedAt: '2026-10-13T10:00:00.000Z' },
+    ];
+    await setSetting(db, 'friend_cards', JSON.stringify(stored));
+    expect((await getFriendCards(db, now)).map((f) => f.card.n)).toEqual(['Neu']);
+  });
+
   it.each(['not json', '{"a":1}', '[1,"x",null,{"card":{"v":1}}]'])(
     'survives garbage %j',
     async (raw) => {

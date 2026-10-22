@@ -19,11 +19,23 @@ export interface FriendCard {
   importedAt: string;
 }
 
-export type ImportResult = 'added' | 'replaced' | 'own';
+/** `stale`: older than the retention window, so it is not stored (it would be hidden on read). */
+export type ImportResult = 'added' | 'replaced' | 'own' | 'stale';
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export async function getFriendCards(db: SQLiteDatabase): Promise<FriendCard[]> {
+/** First ISO week (key) still kept; anything older is dropped on import and hidden on read. */
+const cutoffWeek = (now: Date) => isoWeekKey(lastIsoWeeks(now, KEEP_WEEKS)[0]);
+
+/**
+ * Stored friend cards from the last 8 weeks. Old ones are only purged when a new card is
+ * imported, so reading filters them too — otherwise Heute would show a stale card forever.
+ */
+export async function getFriendCards(
+  db: SQLiteDatabase,
+  now: Date = new Date(),
+): Promise<FriendCard[]> {
+  const cutoff = cutoffWeek(now);
   const raw = await getSetting(db, FRIENDS_SETTING);
   if (!raw) return [];
   try {
@@ -34,7 +46,8 @@ export async function getFriendCards(db: SQLiteDatabase): Promise<FriendCard[]> 
         typeof entry === 'object' &&
         entry !== null &&
         isWeekCard((entry as FriendCard).card) &&
-        typeof (entry as FriendCard).importedAt === 'string',
+        typeof (entry as FriendCard).importedAt === 'string' &&
+        (entry as FriendCard).card.w >= cutoff,
     );
   } catch {
     return []; // a damaged setting must not break Heute; friends can re-send
@@ -57,11 +70,12 @@ export async function importFriendCard(
     card.s === me.card.s;
   if (isOwn) return 'own';
 
-  const cutoff = isoWeekKey(lastIsoWeeks(now, KEEP_WEEKS)[0]);
-  const existing = await getFriendCards(db);
+  if (card.w < cutoffWeek(now)) return 'stale';
+
+  const existing = await getFriendCards(db, now);
   const entry: FriendCard = { card, importedAt: now.toISOString() };
   const index = existing.findIndex((f) => sameName(f.card.n, card.n) && f.card.w === card.w);
-  const kept = existing.filter((f, i) => i !== index && f.card.w >= cutoff);
+  const kept = existing.filter((_, i) => i !== index);
   await setSetting(db, FRIENDS_SETTING, JSON.stringify([...kept, entry]));
   return index >= 0 ? 'replaced' : 'added';
 }

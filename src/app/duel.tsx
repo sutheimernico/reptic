@@ -138,6 +138,12 @@ export default function DuelScreen() {
         setMessage('Das ist deine eigene Karte');
         return;
       }
+      if (outcome === 'stale') {
+        setMessage(
+          `Die Karte ist von KW ${weekNumberOf(result.card.w)} — schick deine aktuelle Wochenkarte.`,
+        );
+        return;
+      }
       setFriends(await getFriendCards(db));
       setSelected(friendKey({ card: result.card, importedAt: '' }));
       setCode('');
