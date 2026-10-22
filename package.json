@@ -79,6 +79,13 @@
     },
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.tsx"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/.claude/"
+    ],
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.claude/"
     ]
   },
   "private": true
