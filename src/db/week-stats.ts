@@ -90,6 +90,22 @@ async function loadWeekBase(db: SQLiteDatabase, now: Date) {
   return { rows, weeks, activeTotals, startedThisWeek, progress, goal };
 }
 
+/**
+ * Finish timestamps of the sessions since `since` that contain at least one performed set,
+ * oldest first. The Trends screen counts trained weeks from these, so bodyweight and
+ * time-only cardio sessions (no volume, no distance) still count as training.
+ */
+export async function getTrainedSessionDates(db: SQLiteDatabase, since: string): Promise<string[]> {
+  const rows = await db.getAllAsync<{ finished_at: string }>(
+    `SELECT w.finished_at FROM workouts w
+     WHERE w.finished_at IS NOT NULL AND w.finished_at >= ?
+       AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND ${performedSql('s.')})
+     ORDER BY w.finished_at`,
+    since,
+  );
+  return rows.map((r) => r.finished_at);
+}
+
 /** This week's progress and resolved goal — the lean part of the overview (no PR replay). */
 export async function getWeekProgress(
   db: SQLiteDatabase,

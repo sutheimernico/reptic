@@ -128,6 +128,23 @@ export function bucketByWeek(
   return [...buckets.values()];
 }
 
+/**
+ * How many of the given weeks contain at least one of the session timestamps.
+ * Based on sessions, not on volume or distance: bodyweight and time-only cardio
+ * sessions move neither number but are still training.
+ */
+export function countTrainedWeeks(sessionDates: string[], weeks: WeekTotals[]): number {
+  const inWindow = new Set(weeks.map((w) => w.key));
+  const trained = new Set<string>();
+  for (const iso of sessionDates) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) continue;
+    const key = isoWeekKey(isoWeekOf(date));
+    if (inWindow.has(key)) trained.add(key);
+  }
+  return trained.size;
+}
+
 /** Muscle groups in the window, heaviest total volume first. */
 export function rankMuscleGroups(weeks: WeekTotals[]): { group: MuscleGroup; volumeKg: number }[] {
   const totals = new Map<MuscleGroup, number>();

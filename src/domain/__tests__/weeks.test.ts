@@ -1,5 +1,6 @@
 import {
   bucketByWeek,
+  countTrainedWeeks,
   isoWeekKey,
   isoWeekLabel,
   isoWeekOf,
@@ -167,5 +168,18 @@ describe('rankMuscleGroups', () => {
       { group: 'Beine', volumeKg: 3000 },
       { group: 'Brust', volumeKg: 1200 },
     ]);
+  });
+});
+
+describe('countTrainedWeeks', () => {
+  const now = at(2026, 8, 30);
+  const weeks = bucketByWeek([], now, 4); // 4 empty buckets: volume and distance play no part
+
+  it('counts a week once however many sessions it has, and ignores sessions outside the window', () => {
+    const dates = [at(2026, 8, 30), at(2026, 8, 25), at(2026, 8, 12), at(2026, 1, 5)].map((d) =>
+      d.toISOString(),
+    );
+    expect(countTrainedWeeks(dates, weeks)).toBe(2);
+    expect(countTrainedWeeks([], weeks)).toBe(0);
   });
 });

@@ -7,9 +7,14 @@ import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { BottomTabInset, Spacing } from '@/constants/theme';
-import { getSessionMuscleTotals } from '@/db';
+import { getSessionMuscleTotals, getTrainedSessionDates } from '@/db';
 import { formatVolume, formatWeight } from '@/domain/format';
-import { bucketByWeek, rankMuscleGroups, startOfWeekWindow, type WeekTotals } from '@/domain/weeks';
+import {
+  bucketByWeek,
+  countTrainedWeeks,
+  rankMuscleGroups,   startOfWeekWindow,
+  type WeekTotals,
+} from '@/domain/weeks';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -63,11 +68,13 @@ export default function TrendsScreen() {
   const db = useSQLiteContext();
   const c = useTheme();
   const [weeks, setWeeks] = useState<WeekTotals[]>([]);
+  const [sessionDates, setSessionDates] = useState<string[]>([]);
 
   const load = useCallback(() => {
     const now = new Date();
     const since = startOfWeekWindow(now, WEEKS).toISOString();
     getSessionMuscleTotals(db, since).then((rows) => setWeeks(bucketByWeek(rows, now, WEEKS)));
+    getTrainedSessionDates(db, since).then(setSessionDates);
   }, [db]);
 
   useFocusEffect(useCallback(() => load(), [load]));
@@ -75,7 +82,7 @@ export default function TrendsScreen() {
   const maxVolume = weeks.reduce((m, w) => Math.max(m, w.volumeKg), 0);
   const maxDistance = weeks.reduce((m, w) => Math.max(m, w.distanceKm), 0);
   const totalVolume = weeks.reduce((sum, w) => sum + w.volumeKg, 0);
-  const trainedWeeks = weeks.filter((w) => w.volumeKg > 0 || w.distanceKm > 0).length;
+  const trainedWeeks = countTrainedWeeks(sessionDates, weeks);
   const muscles = rankMuscleGroups(weeks);
   const maxMuscle = muscles[0]?.volumeKg ?? 0;
 
@@ -83,7 +90,7 @@ export default function TrendsScreen() {
     <View style={[styles.container, { backgroundColor: c.background }]}>
       <Stack.Screen options={{ headerShown: true, title: 'Trends' }} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        {totalVolume === 0 && maxDistance === 0 ? (
+        {sessionDates.length === 0 ? (
           <EmptyState
             icon="stats-chart-outline"
             title="Noch keine Trends"
@@ -91,21 +98,30 @@ export default function TrendsScreen() {
           />
         ) : (
           <>
-            <Card style={styles.card}>
-              <ThemedText type="smallBold">Volumen pro Woche</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {`Gewicht × Wiederholungen, letzte ${WEEKS} Wochen. In ${trainedWeeks} davon hast du trainiert.`}
-              </ThemedText>
-              {weeks.map((w) => (
-                <Bar
-                  key={w.key}
-                  label={w.label}
-                  value={w.volumeKg}
-                  max={maxVolume}
-                  caption={w.volumeKg > 0 ? formatVolume(w.volumeKg) : '—'}
-                />
-              ))}
-            </Card>
+            {totalVolume === 0 ? (
+              <Card style={styles.card}>
+                <ThemedText type="smallBold">Training</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {`In ${trainedWeeks} der letzten ${WEEKS} Wochen hast du trainiert. Ohne Gewicht gibt es kein Volumen zu zeigen.`}
+                </ThemedText>
+              </Card>
+            ) : (
+              <Card style={styles.card}>
+                <ThemedText type="smallBold">Volumen pro Woche</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {`Gewicht × Wiederholungen, letzte ${WEEKS} Wochen. In ${trainedWeeks} davon hast du trainiert.`}
+                </ThemedText>
+                {weeks.map((w) => (
+                  <Bar
+                    key={w.key}
+                    label={w.label}
+                    value={w.volumeKg}
+                    max={maxVolume}
+                    caption={w.volumeKg > 0 ? formatVolume(w.volumeKg) : '—'}
+                  />
+                ))}
+              </Card>
+            )}
 
             {muscles.length > 0 ? (
               <Card style={styles.card}>
