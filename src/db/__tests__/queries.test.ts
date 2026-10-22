@@ -440,6 +440,21 @@ describe('backup round-trip', () => {
   });
 });
 
+describe('import and id-bound settings', () => {
+  it('drops settings keyed by row ids but keeps device-local ones', async () => {
+    const db = await freshDb();
+    for (const key of ['last_gym_id', 'break_applied_3', 'break_dismissed_3', 'progress_gyms_7', 'theme_mode', 'breakXapplied_1']) {
+      await setSetting(db, key, '1');
+    }
+    await importAllData(
+      db,
+      parseBackup(serializeBackup(await exportAllData(await freshDb(), '2026-08-30T12:00:00.000Z'))),
+    );
+    const left = (await db.getAllAsync<{ key: string }>('SELECT key FROM settings')).map((r) => r.key);
+    expect(left.sort()).toEqual(['breakXapplied_1', 'theme_mode']);
+  });
+});
+
 describe('session helpers', () => {
   it('reports per-exercise set progress in one query', async () => {
     const db = await freshDb();

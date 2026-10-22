@@ -19,6 +19,9 @@ import {
 import { LAST_GYM_SETTING } from '@/db/settings';
 import type { BackupData, BackupPayload, PlanExerciseRow } from '@/domain/backup';
 
+/** Key prefixes (see `@/domain/break`, `@/domain/gym-filter`) of settings bound to row ids. */
+const ID_BOUND_SETTING_PREFIXES = ['break_applied_', 'break_dismissed_', 'progress_gyms_'];
+
 async function selectAll<TRow, T>(
   db: SQLiteDatabase,
   sql: string,
@@ -65,10 +68,17 @@ export async function importAllData(db: SQLiteDatabase, data: BackupData): Promi
     ]) {
       await db.runAsync(`DELETE FROM ${table}`);
     }
-    // Gym ids from another device can collide with different actual gyms —
-    // drop the remembered last-gym id so Heute never pre-selects a wrong one.
-    // Other settings (e.g. theme) are device-local and survive an import.
+    // Settings that hold row ids (gym, workout, exercise) would point at different
+    // rows after the import: the last gym, break decisions per workout id, gym
+    // filters per exercise id. Other settings (e.g. theme) are device-local and survive.
     await db.runAsync('DELETE FROM settings WHERE key = ?', LAST_GYM_SETTING);
+    for (const prefix of ID_BOUND_SETTING_PREFIXES) {
+      // `_` is a LIKE wildcard; escape it so `break_applied_` does not match `breakXapplied`.
+      await db.runAsync(
+        "DELETE FROM settings WHERE key LIKE ? ESCAPE '\\'",
+        `${prefix.replace(/[_%\\]/g, '\\$&')}%`,
+      );
+    }
 
     for (const g of data.gyms) {
       await db.runAsync(
