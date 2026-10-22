@@ -27,6 +27,7 @@ import {
   getSessionRecordInputs,
   getSessionTotals,
   getSetProgressForWorkout,
+  getWorkoutExercises,
   getWeekOverview,
   getWeekProgress,
   getWorkout,
@@ -34,6 +35,7 @@ import {
   gymHasWorkouts,
   importAllData,
   insertSet,
+  reorderWorkoutExercises,
   setExerciseArchived,
   setPlanExercises,
   setSetting,
@@ -451,10 +453,32 @@ describe('session helpers', () => {
     await insertSet(db, { workoutId, workoutExerciseId: aWe, exerciseId: a, setNumber: 1, weightKg: 50, reps: 10, done: true });
     await insertSet(db, { workoutId, workoutExerciseId: aWe, exerciseId: a, setNumber: 2, weightKg: 50, reps: 9, done: false });
     await insertSet(db, { workoutId, workoutExerciseId: bWe, exerciseId: b, setNumber: 1, weightKg: 40, reps: 12, done: true });
+    // A carried-over weight alone is not work.
+    await insertSet(db, { workoutId, workoutExerciseId: bWe, exerciseId: b, setNumber: 2, weightKg: 40, reps: null, done: false });
 
     const progress = await getSetProgressForWorkout(db, workoutId);
-    expect(progress.get(aWe)).toEqual({ total: 2, done: 1 });
-    expect(progress.get(bWe)).toEqual({ total: 1, done: 1 });
+    // A's second set has reps typed but is not ticked: still work a delete would lose.
+    expect(progress.get(aWe)).toEqual({ total: 2, done: 1, worked: 2 });
+    expect(progress.get(bWe)).toEqual({ total: 2, done: 1, worked: 1 });
+  });
+
+  it('reorders a session in one statement, also when two drops overlap', async () => {
+    const db = await freshDb();
+    const gym = await createGym(db, 'Gym');
+    const ids = [];
+    const workoutId = await startWorkout(db, [], gym, '2026-08-01T10:00:00.000Z');
+    for (const name of ['A', 'B', 'C']) {
+      ids.push(await addWorkoutExercise(db, workoutId, await createExercise(db, name, 'Brust')));
+    }
+    const [a, b, c] = ids;
+
+    await Promise.all([
+      reorderWorkoutExercises(db, [c, a, b]),
+      reorderWorkoutExercises(db, [b, c, a]),
+    ]);
+
+    const order = (await getWorkoutExercises(db, workoutId)).map((we) => we.id);
+    expect(order).toEqual([b, c, a]);
   });
 
   it('returns a session history limited to performed sets, newest first', async () => {

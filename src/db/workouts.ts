@@ -247,13 +247,18 @@ export async function reorderWorkoutExercises(
   db: SQLiteDatabase,
   orderedIds: number[],
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    let sort = 0;
-    for (const id of orderedIds) {
-      await db.runAsync('UPDATE workout_exercises SET sort_order = ? WHERE id = ?', sort, id);
-      sort += 1;
-    }
-  });
+  if (orderedIds.length === 0) return;
+  // One statement, so it is atomic without a transaction. expo-sqlite's
+  // withTransactionAsync is not exclusive: a second drop while the first one's
+  // transaction was open failed to BEGIN and its ROLLBACK undid the first one,
+  // together with the set edits that had run inside it.
+  const cases = orderedIds.map(() => 'WHEN ? THEN ?').join(' ');
+  const placeholders = orderedIds.map(() => '?').join(', ');
+  await db.runAsync(
+    `UPDATE workout_exercises SET sort_order = CASE id ${cases} END WHERE id IN (${placeholders})`,
+    ...orderedIds.flatMap((id, sort) => [id, sort]),
+    ...orderedIds,
+  );
 }
 
 export interface ExerciseSessionEntry {
