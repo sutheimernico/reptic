@@ -194,6 +194,14 @@ describe('exercise progress', () => {
     expect(labels).toEqual(expected);
   });
 
+  it('treats a typed 0 kg like no weight and shows the reps view', async () => {
+    await logSession(gymA, 10, 0, 12);
+    await logSession(gymA, 3, 0, 15);
+    const view = await renderScreen();
+    await waitFor(() => expect(view.getByText('15 Wdh.')).toBeTruthy());
+    expect(view.queryByText(/0 kg/)).toBeNull();
+  });
+
   it('reports a failed strength load instead of leaving a rejected promise', async () => {
     await seedEight();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

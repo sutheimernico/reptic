@@ -253,3 +253,10 @@ describe('sets without a weight (bodyweight)', () => {
   });
 });
 
+
+describe('bodyweight load', () => {
+  it('reads a typed 0 kg like no weight', () => {
+    expect(formatReference(0, 12)).toBe('Eigengewicht × 12');
+    expect(formatSetSummary([{ weightKg: 0, reps: 12 }])).toBe('Eigengewicht × 12');
+  });
+});

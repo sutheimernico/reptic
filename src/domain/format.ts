@@ -38,9 +38,9 @@ export function parseReps(text: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** How a set's load reads: `80 kg`, or `Eigengewicht` when no weight was entered. */
+/** How a set's load reads: `80 kg`, or `Eigengewicht` when no weight (or a typed 0) was entered. */
 function formatLoad(weightKg: number | null): string {
-  return weightKg === null ? 'Eigengewicht' : `${formatWeight(weightKg)} kg`;
+  return weightKg === null || weightKg <= 0 ? 'Eigengewicht' : `${formatWeight(weightKg)} kg`;
 }
 
 /**

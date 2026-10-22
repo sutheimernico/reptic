@@ -38,12 +38,12 @@ export default function ExerciseProgressScreen() {
 
   useFocusEffect(useCallback(() => load(), [load]));
 
-  // Strength progresses by top weight; bodyweight work (never a weight entered)
+  // Strength progresses by top weight; bodyweight work (no weight, or a typed 0)
   // by the most reps. Cardio has no weight — scale by the longest distance, or
   // by duration when the user only logs time.
   const cardioTops = entries.map((e) => topCardioMetrics(e.sets));
   const cardioByDistance = cardioTops.some((t) => t.distanceKm !== null);
-  const byReps = !isCardio && entries.every((e) => topSetWeight(e.sets) === null);
+  const byReps = !isCardio && entries.every((e) => (topSetWeight(e.sets) ?? 0) <= 0);
   const tops = entries.map((e, i) =>
     isCardio
       ? cardioByDistance
