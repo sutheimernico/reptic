@@ -26,9 +26,14 @@ describe('importFriendCard', () => {
     expect(kept).toEqual(['2026-W36', '2026-W40']);
   });
 
-  it('treats the own name in the same week as own, even with other numbers', async () => {
-    expect(await importFriendCard(db, card(' nico ', '2026-W43', 1), me, now)).toBe('own');
+  it('treats the own card (same name, week and numbers) as own', async () => {
+    expect(await importFriendCard(db, { ...me.card, n: ' nico ' }, me, now)).toBe('own');
     expect(await getFriendCards(db)).toHaveLength(0);
+  });
+
+  it('accepts a friend who shares my name when the numbers differ', async () => {
+    expect(await importFriendCard(db, card('Nico', '2026-W43', 1), me, now)).toBe('added');
+    expect(await getFriendCards(db)).toHaveLength(1);
   });
 
   it('accepts the own name for another week as a normal card', async () => {
