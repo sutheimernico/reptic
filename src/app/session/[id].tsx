@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import ReorderableList, {
   reorderItems,
   useReorderableDrag,
@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BreakBanner } from '@/components/break-banner';
 import { Celebration } from '@/components/celebration';
-import { FadeInListItem } from '@/components/motion/fade-in-list-item';
 import { RestTimerBanner, useRestTimer } from '@/components/rest-timer';
 import { SessionClock } from '@/components/session-clock';
 import { SetEditor } from '@/components/set-editor';
@@ -58,9 +57,14 @@ import { haptic } from '@/lib/haptics';
 /**
  * One exercise row. Rendered inside ReorderableList, so it can call
  * useReorderableDrag: the grip starts a drag at once (a long press on the row
- * too, but only after 400 ms), swipe deletes, tap folds the sets open right
- * underneath. The long press waits that long because a mouse click or a firm
- * tap is often held past 150 ms — that swallowed the tap and opened nothing.
+ * too, but only after 400 ms), a swipe to either side deletes, tap folds the
+ * sets open right underneath — with a plain "Übung entfernen" at their end, so
+ * deleting never depends on finding the swipe. The long press waits that long
+ * because a mouse click or a firm tap is often held past 150 ms — that
+ * swallowed the tap and opened nothing.
+ *
+ * No entrance animation here: the list remounts moved cells after a drop, and
+ * a replayed fade made them blink.
  */
 function ExerciseRow({
   we,
@@ -84,7 +88,7 @@ function ExerciseRow({
   breakApplyToken: number;
 }) {
   const c = useTheme();
-  const { shape } = useAppTheme();
+  const { shape, fonts } = useAppTheme();
   const drag = useReorderableDrag();
   return (
     <View style={styles.rowWrap}>
@@ -143,10 +147,39 @@ function ExerciseRow({
             breakOffer={breakOffer}
             breakApplyToken={breakApplyToken}
           />
+          <Pressable
+            onPress={() => onRemove(() => {})}
+            hitSlop={6}
+            style={styles.remove}
+            accessibilityRole="button"
+            accessibilityLabel={`„${we.exercise.name}" entfernen`}>
+            <Ionicons name="trash-outline" size={16} color={c.danger} />
+            <Text style={[styles.removeText, { color: c.danger, fontFamily: fonts.bodyBold }]}>
+              Übung entfernen
+            </Text>
+          </Pressable>
         </View>
       ) : null}
     </View>
   );
+}
+
+/**
+ * Height of the open soft keyboard, 0 while it is closed. With Android's edge-to-edge layout the
+ * window is not reliably shrunk for the keyboard, so the list adds this much room at its end;
+ * otherwise the last exercise's sets could not be scrolled above it.
+ */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
 }
 
 export default function SessionScreen() {
@@ -158,6 +191,7 @@ export default function SessionScreen() {
   const workoutId = Number(id);
 
   const [exercises, setExercises] = useState<WorkoutExerciseWithExercise[]>([]);
+  const keyboardHeight = useKeyboardHeight();
   const [progress, setProgress] = useState<Map<number, SetProgress>>(new Map());
   const [gymName, setGymName] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
@@ -170,14 +204,16 @@ export default function SessionScreen() {
   }, [openId]);
 
   const load = useCallback(() => {
-    getWorkoutExercises(db, workoutId).then(setExercises);
-    getSetProgressForWorkout(db, workoutId).then(setProgress);
+    getWorkoutExercises(db, workoutId).then(setExercises).catch(showSaveError);
+    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showSaveError);
     getWorkout(db, workoutId)
       .then((w) => {
         setStartedAt(w?.startedAt ?? null);
         return w ? getGym(db, w.gymId) : null;
       })
-      .then((g) => setGymName(g?.name ?? null));
+      .then((g) => setGymName(g?.name ?? null))
+      // Only the header title depends on it; the session itself still works.
+      .catch(() => setGymName(null));
   }, [db, workoutId]);
 
   useFocusEffect(useCallback(() => load(), [load]));
@@ -289,7 +325,7 @@ export default function SessionScreen() {
   }, [db]);
 
   const refreshProgress = useCallback(() => {
-    getSetProgressForWorkout(db, workoutId).then(setProgress);
+    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showSaveError);
     void checkGoals();
   }, [db, workoutId, checkGoals]);
 
@@ -304,17 +340,18 @@ export default function SessionScreen() {
     }
   };
 
-  // An empty exercise goes on the swipe, as before. Once sets are ticked the
-  // swipe would throw away real work in one brush of the thumb — ask first.
+  // An exercise without work goes on the swipe, as before. Once sets are ticked
+  // or reps typed, the swipe would throw away real work in one brush of the
+  // thumb — ask first.
   const askRemoveExercise = (we: WorkoutExerciseWithExercise, close: () => void) => {
-    const done = progress.get(we.id)?.done ?? 0;
-    if (done === 0) {
+    const worked = progress.get(we.id)?.worked ?? 0;
+    if (worked === 0) {
       void removeExercise(we);
       return;
     }
     Alert.alert(
       'Übung entfernen?',
-      `„${we.exercise.name}" und ${plural(done, 'erledigter Satz', 'erledigte Sätze')} werden aus der Einheit gelöscht.`,
+      `„${we.exercise.name}" und ${plural(worked, 'eingetragener Satz', 'eingetragene Sätze')} werden aus der Einheit gelöscht.`,
       [
         { text: 'Abbrechen', style: 'cancel', onPress: close },
         { text: 'Entfernen', style: 'destructive', onPress: () => void removeExercise(we) },
@@ -323,6 +360,10 @@ export default function SessionScreen() {
   };
 
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
+    // A stray event with an index outside the list would splice the wrong rows.
+    if (from === to || from < 0 || to < 0 || from >= exercises.length || to >= exercises.length) {
+      return;
+    }
     const next = reorderItems(exercises, from, to);
     setExercises(next);
     reorderWorkoutExercises(
@@ -362,8 +403,9 @@ export default function SessionScreen() {
   };
 
   const finish = () => {
-    const doneSets = [...progress.values()].reduce((sum, p) => sum + p.done, 0);
-    if (doneSets === 0) {
+    // Typed reps count as work even without the tick: "Verwerfen" must never be offered for them.
+    const workedSets = [...progress.values()].reduce((sum, p) => sum + p.worked, 0);
+    if (workedSets === 0) {
       // A session started by mistake would otherwise land in Verlauf and the
       // calendar as an empty entry, deletable only from its detail screen.
       Alert.alert('Noch kein Satz abgehakt', 'Einheit verwerfen oder trotzdem speichern?', [
@@ -392,11 +434,10 @@ export default function SessionScreen() {
         data={exercises}
         keyExtractor={(we) => String(we.id)}
         onReorder={onReorder}
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: Spacing.four + keyboardHeight }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        renderItem={({ item, index }) => (
-          <FadeInListItem index={index}>
+        renderItem={({ item }) => (
           <ExerciseRow
             we={item}
             workoutId={workoutId}
@@ -408,7 +449,6 @@ export default function SessionScreen() {
             breakOffer={breakOffer !== null && !breakApplied}
             breakApplyToken={breakApplyToken}
           />
-          </FadeInListItem>
         )}
         ListHeaderComponent={
           breakOffer ? (
@@ -483,6 +523,15 @@ const styles = StyleSheet.create({
     marginTop: Spacing.one,
     padding: Spacing.three,
   },
+  remove: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: Spacing.one,
+    marginTop: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  removeText: { fontSize: 14 },
   footer: {
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,

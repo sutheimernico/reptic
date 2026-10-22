@@ -530,7 +530,7 @@ export function SetEditor({
       // next time it opens — the delete would quietly undo itself.
       Alert.alert(
         'Letzter Satz',
-        'Eine Übung behält mindestens einen Satz. Zum Entfernen der ganzen Übung die Zeile zur Seite wischen.',
+        'Eine Übung behält mindestens einen Satz. Die ganze Übung entfernst du unten mit „Übung entfernen“ oder indem du ihre Zeile zur Seite wischst.',
       );
       return;
     }

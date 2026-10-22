@@ -18,55 +18,66 @@ interface SwipeToDeleteProps {
 }
 
 /**
- * Wraps a row so a left-to-right swipe reveals a red trash panel; releasing
+ * Wraps a row so a swipe to either side reveals a red trash panel; releasing
  * past the threshold opens it and deletes. The revealed panel is also a plain
  * button, so tapping it (or activating it with a screen reader) deletes too.
+ * Both directions: on Android a row is usually swiped away to the left, and the
+ * right-only swipe read as "cannot delete" there.
  */
 export function SwipeToDelete({ children, onDelete, accessibilityLabel }: SwipeToDeleteProps) {
   const c = useTheme();
   const { shape } = useAppTheme();
   const r = shape.radius.md;
   const swipeable = useRef<SwipeableMethods>(null);
-  const close = () => swipeable.current?.close();
+  /** Set while a delete is being decided: opening the panel and tapping it must not ask twice. */
+  const pending = useRef(false);
+  const close = () => {
+    pending.current = false;
+    swipeable.current?.close();
+  };
+  const fire = () => {
+    if (pending.current) return;
+    pending.current = true;
+    onDelete(close);
+  };
 
-  const renderLeftActions = (
-    _progress: unknown,
-    _translation: unknown,
-    methods: SwipeableMethods,
-  ) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.action,
-        {
-          backgroundColor: c.danger,
-          borderTopLeftRadius: r,
-          borderBottomLeftRadius: r,
-          marginRight: -r,
-          paddingRight: r,
-        },
-      ]}
-      onPress={() => {
-        methods.close();
-        onDelete(close);
-      }}>
-      <View style={styles.iconBox}>
-        <Ionicons name="trash" size={22} color="#FFFFFF" />
-      </View>
-    </Pressable>
-  );
+  const renderActions = (side: 'left' | 'right') => {
+    const edge =
+      side === 'left'
+        ? { borderTopLeftRadius: r, borderBottomLeftRadius: r, marginRight: -r, paddingRight: r }
+        : { borderTopRightRadius: r, borderBottomRightRadius: r, marginLeft: -r, paddingLeft: r };
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={[
+          styles.action,
+          { backgroundColor: c.danger, alignItems: side === 'left' ? 'flex-start' : 'flex-end' },
+          edge,
+        ]}
+        onPress={fire}>
+        <View style={styles.iconBox}>
+          <Ionicons name="trash" size={22} color="#FFFFFF" />
+        </View>
+      </Pressable>
+    );
+  };
 
   return (
-    // Only left actions are rendered, so any "open" is a delete — no direction
-    // check needed. Low friction + a modest threshold make a normal swipe
-    // settle open (and thus delete) instead of springing back.
+    // Both sides only hold the delete panel, so any "open" is a delete — no
+    // direction check needed. Low friction + a modest threshold make a normal
+    // swipe settle open (and thus delete) instead of springing back.
     <ReanimatedSwipeable
       ref={swipeable}
       friction={1}
       leftThreshold={40}
-      renderLeftActions={renderLeftActions}
-      onSwipeableOpen={() => onDelete(close)}>
+      rightThreshold={40}
+      renderLeftActions={() => renderActions('left')}
+      renderRightActions={() => renderActions('right')}
+      onSwipeableOpen={fire}
+      onSwipeableClose={() => {
+        pending.current = false;
+      }}>
       {children}
     </ReanimatedSwipeable>
   );
@@ -76,7 +87,6 @@ const styles = StyleSheet.create({
   action: {
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'flex-start',
   },
   iconBox: { paddingHorizontal: Spacing.four },
 });
