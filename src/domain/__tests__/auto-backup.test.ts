@@ -13,7 +13,12 @@ import {
 describe('autoBackupFileName', () => {
   it('uses one file per day so a same-day rerun overwrites', () => {
     expect(autoBackupFileName('2026-08-30T05:12:00.000Z')).toBe('repz-auto-2026-08-30.json');
-    expect(autoBackupFileName('2026-08-30T23:59:00.000Z')).toBe('repz-auto-2026-08-30.json');
+    expect(autoBackupFileName('2026-08-30T21:59:00.000Z')).toBe('repz-auto-2026-08-30.json');
+  });
+
+  it('uses the local calendar day (tests run in Europe/Berlin)', () => {
+    // 00:30 on 31 Aug in Berlin is still 30 Aug in UTC.
+    expect(autoBackupFileName('2026-08-30T22:30:00.000Z')).toBe('repz-auto-2026-08-31.json');
   });
 });
 

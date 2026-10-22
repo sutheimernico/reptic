@@ -32,12 +32,15 @@ const DAY_MS = 24 * HOUR_MS;
 
 /**
  * `repz-auto-2026-08-30.json` — one file per day, so a second run on the same
- * day overwrites instead of piling up. The date is the UTC slice of the ISO
- * timestamp, matching the manual export's file naming; it labels the file, it
- * is not used for any timing decision (that runs on real elapsed time).
+ * day overwrites instead of piling up. The date is the device's local calendar
+ * day (a backup at 00:30 must not be labelled with yesterday's UTC date); it
+ * labels the file, it is not used for any timing decision (that runs on real
+ * elapsed time).
  */
 export function autoBackupFileName(iso: string): string {
-  return `${PREFIX}${iso.slice(0, 10)}${SUFFIX}`;
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${PREFIX}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${SUFFIX}`;
 }
 
 /**
