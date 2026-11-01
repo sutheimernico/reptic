@@ -31,7 +31,7 @@ export type ThemeColors = Record<ThemeColor, string>;
 
 const evolvedLight: ThemeColors = {
   text: '#0F172A',
-  textSecondary: '#64748B',
+  textSecondary: '#5B6B80',
   background: '#F4F5F7',
   backgroundElement: '#FFFFFF',
   backgroundSelected: '#E0E7FF',
@@ -54,14 +54,14 @@ const evolvedLight: ThemeColors = {
 
 const evolvedDark: ThemeColors = {
   text: '#F3F5F9',
-  textSecondary: '#7C8398',
+  textSecondary: '#8890A5',
   background: '#0B0D14',
   backgroundElement: '#151925',
   backgroundSelected: '#18203A',
   card: '#151925',
   border: '#232838',
   placeholder: '#454B5E',
-  accent: '#6366F1',
+  accent: '#5C5FEE',
   accentEnd: '#8B5CF6',
   onAccent: '#FFFFFF',
   success: '#3DDC84',
@@ -77,22 +77,22 @@ const evolvedDark: ThemeColors = {
 
 const warmLight: ThemeColors = {
   text: '#2B2521',
-  textSecondary: '#8C8075',
+  textSecondary: '#6A5E54',
   background: '#F3ECE2',
   backgroundElement: '#FFFBF6',
   backgroundSelected: '#F6DDD0',
   card: '#FFFBF6',
   border: '#E6DACB',
   placeholder: '#C9BCAD',
-  accent: '#CF5F3F',
+  accent: '#C0502F',
   accentEnd: '#E0805F',
   onAccent: '#FFFFFF',
   success: '#7C8C3C',
   danger: '#B4402E',
   accent2: '#7C8C3C',
   warning: '#D9962B',
-  chartLine: '#CF5F3F',
-  chartBand: 'rgba(207,95,63,0.16)',
+  chartLine: '#C0502F',
+  chartBand: 'rgba(192,80,47,0.16)',
   grid: '#E6DACB',
   celebrate: '#E0805F',
   surfaceStrong: '#EADFD0',
@@ -123,7 +123,7 @@ const arcadeLight: ThemeColors = {
 
 const instrumentDark: ThemeColors = {
   text: '#D9DEE5',
-  textSecondary: '#6B7480',
+  textSecondary: '#8793A0',
   background: '#0E1116',
   backgroundElement: '#14171C',
   backgroundSelected: '#1B2128',
