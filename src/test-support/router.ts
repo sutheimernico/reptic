@@ -17,6 +17,7 @@ export function getRouteParams(): Record<string, string> {
 export const routerMock = {
   push: jest.fn(),
   back: jest.fn(),
+  canGoBack: jest.fn(() => true),
   replace: jest.fn(),
 };
 
@@ -25,5 +26,6 @@ export function resetRouter(): void {
   params = {};
   routerMock.push.mockClear();
   routerMock.back.mockClear();
+  routerMock.canGoBack.mockReset().mockReturnValue(true);
   routerMock.replace.mockClear();
 }

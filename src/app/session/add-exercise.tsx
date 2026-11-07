@@ -11,6 +11,7 @@ import { addWorkoutExercise, getExercises } from '@/db';
 import { MUSCLE_GROUPS, type Exercise } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 import { showLoadError, showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 export default function AddExerciseScreen() {
   const db = useSQLiteContext();
@@ -43,7 +44,7 @@ export default function AddExerciseScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   const sections = MUSCLE_GROUPS.map((group) => ({

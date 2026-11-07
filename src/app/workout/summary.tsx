@@ -36,6 +36,7 @@ import type { Plan, Workout } from '@/domain/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showLoadError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 type Trend = 'up' | 'down' | 'neutral';
 
@@ -290,7 +291,7 @@ export default function WorkoutSummaryScreen() {
         <SafeAreaView
           edges={['bottom']}
           style={[styles.footer, { borderTopColor: c.border, backgroundColor: c.background }]}>
-          <Button label="Fertig" icon="checkmark" onPress={() => router.back()} />
+          <Button label="Fertig" icon="checkmark" onPress={() => goBack(router)} />
         </SafeAreaView>
       ) : null}
     </View>

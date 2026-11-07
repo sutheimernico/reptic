@@ -10,6 +10,7 @@ import { BottomTabInset, Spacing } from '@/constants/theme';
 import { createGym, deleteGym, getGym, gymHasWorkouts, setGymArchived, updateGym } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 export default function GymEditScreen() {
   const db = useSQLiteContext();
@@ -60,7 +61,7 @@ export default function GymEditScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   const confirmRemove = async () => {
@@ -92,7 +93,7 @@ export default function GymEditScreen() {
               showSaveError(error);
               return;
             }
-            router.back();
+            goBack(router);
           },
         },
       ],
@@ -107,7 +108,7 @@ export default function GymEditScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   if (missing) return <MissingRecord title="Gym" noun="Gym" />;

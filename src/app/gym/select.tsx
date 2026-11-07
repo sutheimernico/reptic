@@ -12,6 +12,7 @@ import { createGym, getGyms, LAST_GYM_SETTING, setSetting } from '@/db';
 import type { Gym } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 import { showLoadError, showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 export default function GymSelectScreen() {
   const db = useSQLiteContext();
@@ -34,7 +35,7 @@ export default function GymSelectScreen() {
       showSaveError(error);
       return false;
     }
-    router.back();
+    goBack(router);
     return true;
   };
 

@@ -128,3 +128,16 @@ describe('session summary', () => {
     expect(routerMock.back).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Fertig without a back stack', () => {
+  it('replaces with Heute after a reload or direct link', async () => {
+    const id = await session('2026-09-20', [pushPlan], [[50, 10]]);
+    routerMock.canGoBack.mockReturnValue(false);
+    const view = await openSummary(id);
+
+    await fireEvent.press(view.getByText('Fertig'));
+
+    expect(routerMock.replace).toHaveBeenCalledWith('/');
+    expect(routerMock.back).not.toHaveBeenCalled();
+  });
+});

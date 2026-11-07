@@ -22,6 +22,7 @@ import { isPerformed } from '@/domain/sets';
 import type { Workout } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 import { showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 interface ExerciseWithSummary extends WorkoutExerciseWithExercise {
   summary: string;
@@ -78,7 +79,7 @@ export default function WorkoutDetailScreen() {
             showSaveError(error);
             return;
           }
-          router.back();
+          goBack(router);
         },
       },
     ]);

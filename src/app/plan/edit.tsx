@@ -31,6 +31,7 @@ import { MUSCLE_GROUPS, type Exercise } from '@/domain/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 const PLAN_COLORS = ['#6366F1', '#8B5CF6', '#14B8A6', '#F59E0B', '#F43F5E', '#0EA5E9'];
 /** Spoken names for the swatches — color alone is invisible to a screen reader. */
@@ -156,7 +157,7 @@ export default function PlanEditScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   const confirmDelete = () => {
@@ -173,7 +174,7 @@ export default function PlanEditScreen() {
             showSaveError(error);
             return;
           }
-          router.back();
+          goBack(router);
         },
       },
     ]);

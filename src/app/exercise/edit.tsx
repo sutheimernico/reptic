@@ -20,6 +20,7 @@ import { MUSCLE_GROUPS, type MuscleGroup } from '@/domain/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showSaveError } from '@/lib/alerts';
+import { goBack } from '@/lib/navigation';
 
 export default function ExerciseEditScreen() {
   const db = useSQLiteContext();
@@ -80,7 +81,7 @@ export default function ExerciseEditScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   const confirmRemove = async () => {
@@ -112,7 +113,7 @@ export default function ExerciseEditScreen() {
               showSaveError(error);
               return;
             }
-            router.back();
+            goBack(router);
           },
         },
       ],
@@ -127,7 +128,7 @@ export default function ExerciseEditScreen() {
       showSaveError(error);
       return;
     }
-    router.back();
+    goBack(router);
   };
 
   if (missing) return <MissingRecord title="Übung" noun="Übung" />;

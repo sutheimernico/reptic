@@ -54,6 +54,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { showLoadError, showSaveError } from '@/lib/alerts';
 import { allGoalsCelebrated, markGoalCelebrated, shouldCelebrateGoal } from '@/lib/celebrations';
 import { haptic } from '@/lib/haptics';
+import { goBack } from '@/lib/navigation';
 
 /**
  * One exercise row. Rendered inside ReorderableList, so it can call
@@ -402,7 +403,7 @@ export default function SessionScreen() {
       return;
     }
     restTimer.dismiss();
-    router.back();
+    goBack(router);
   };
 
   const finish = () => {
