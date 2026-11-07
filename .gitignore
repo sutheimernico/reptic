@@ -49,3 +49,12 @@ example
 
 # Claude Code local settings
 .claude/
+
+# Agent/process files and editor config: kept on disk at the repo root, not part of the public tree
+.vscode/
+AGENTS.md
+AUTOPILOT_LOG.md
+CLAUDE.md
+LOOP.md
+PLAN.md
+PROJECT.md
