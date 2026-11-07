@@ -16,7 +16,7 @@ export function IconButton({ name, onPress, size = 22, color, accessibilityLabel
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [pressed && { opacity: 0.6 }]}>

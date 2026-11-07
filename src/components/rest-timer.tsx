@@ -213,7 +213,7 @@ export function RestTimerBanner() {
         onPress={dismiss}
         accessibilityRole="button"
         accessibilityLabel="Pause beenden"
-        hitSlop={8}
+        hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}
         style={styles.dismiss}>
         <Text
           style={[
