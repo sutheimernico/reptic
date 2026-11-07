@@ -6,11 +6,11 @@
 
 ![Repz: Heute, a running session with a record flag, the session summary and a 1RM forecast](docs/images/hero.png)
 
-<sub>Screens from the web preview with **seeded demo data**: a fictional "Push" plan with five exercises, a gym called "Fitnessstudio Nord" and five generated weeks of history. Reproduce with `E2E_URL=… HERO_OUT=<dir> node scripts/hero.mjs` against `npx expo start --web`.</sub>
+<sub>Screens from the web preview with **seeded demo data**: a fictional "Push" plan with five exercises, a gym called "Fitnessstudio Nord" and eight generated weeks of history. Reproduce with `E2E_URL=… HERO_OUT=<dir> node scripts/hero.mjs` against `npx expo start --web`.</sub>
 
 ## Headline result
 
-- **572 tests in 56 suites** gate every change: pure domain logic, the data layer against real SQLite, and screens rendered against that same database (only the router and haptics are mocked). Browser click-throughs (`npm run e2e`, 250 assertions in the default look) assert effects, not just that something was clicked.
+- **575 tests in 56 suites** gate every change: pure domain logic, the data layer against real SQLite, and screens rendered against that same database (only the router and haptics are mocked). Browser click-throughs (`npm run e2e`, 251 assertions in the default look) assert effects, not just that something was clicked.
 - **Offline-first data model**: every keystroke is written to SQLite immediately, so a set survives the app being killed mid-workout; schema changes run as `PRAGMA user_version` migrations; a daily on-device backup plus JSON export/import covers device loss.
 - **Honest numbers**: a personal record is only claimed against real history (a tie is not a record, nothing is announced before three sessions), forecasts are suppressed when the data is noisy or declining, and a mistyped weight such as "1,5,5" blocks the tick with a message instead of being stored as a bodyweight set.
 - **Over-the-air updates**: `npm run ship` runs typecheck, lint and tests, then publishes the commit to the phone via EAS Update; a native fingerprint keeps an update away from an APK it does not match.

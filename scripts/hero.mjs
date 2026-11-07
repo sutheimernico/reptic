@@ -58,28 +58,38 @@ try {
     await click(button('Speichern'));
     await expectVisible(text(PLAN, { exact: true }), 'plan in list');
     await goTab('Einstellungen');
-    await typeInto(field('Wochenziel (kg)'), '12000');
+    await typeInto(field('Wochenziel (kg)'), '9000');
     await field('Wochenziel (kg)').blur();
     await typeInto(field('Dein Name'), 'Nico');
     await field('Dein Name').blur();
   });
 
-  await step('history: three weeks of Push', async () => {
-    const week = [
-      [29, [[77.5, 10], [80, 8], [80, 8]], 50],
-      [20, [[80, 10], [82.5, 8], [82.5, 8]], 52.5],
-      [13, [[82.5, 10], [85, 8], [85, 8]], 55],
-      [6, [[85, 10], [87.5, 8], [87.5, 8]], 57.5],
-      [1, [[87.5, 10], [90, 8], [90, 8]], 60],
+  await step('history: eight weeks of Push (rising, then a flat stretch)', async () => {
+    // Brustpresse top weights climb for four weeks and then sit at 87,5 kg: the forecast flattens.
+    const weeks = [
+      [50, [[77.5, 10], [80, 8], [80, 8]], 47],
+      [43, [[80, 10], [82.5, 8], [82.5, 8]], 52],
+      [36, [[82.5, 10], [85, 8], [85, 8]], 49],
+      [29, [[82.5, 10], [85, 8], [85, 8]], 55],
+      [22, [[85, 10], [87.5, 8], [87.5, 8]], 51],
+      [15, [[85, 10], [87.5, 8], [87.5, 8]], 48],
+      [8, [[85, 10], [87.5, 8], [87.5, 8]], 54],
+      [1, [[85, 10], [87.5, 8], [87.5, 8]], 50],
     ];
-    for (const [d, chest, shoulder] of week) {
-      await page.clock.setSystemTime(daysBefore(d));
+    for (const [d, chest, minutes] of weeks) {
+      const start = daysBefore(d);
+      await page.clock.setSystemTime(start);
       await goTab('Heute');
       await click(row(PLAN));
       await click(button("Los geht's"));
+      await expectVisible(text('Einheit beenden'), 'session open');
+      await settle(1200); // the workout row is stored before the clock jumps
       await logSets('Brustpresse', chest);
-      await logSets('Obere Brustpresse', [[60, 10], [60, 10]]);
-      await logSets('Schulterdrücken', [[shoulder, 10], [shoulder, 9]]);
+      await logSets('Obere Brustpresse', [[60, 10], [60, 10], [60, 9]]);
+      await logSets('Schulterdrücken', [[60, 10], [60, 9], [60, 8]]);
+      await logSets('Seitheben', [[12, 12], [12, 12], [12, 10]]);
+      await logSets('Trizepsdrücken', [[30, 12], [30, 12]]);
+      await page.clock.setSystemTime(new Date(start.getTime() + minutes * 60_000));
       kit.dialogMode = 'accept';
       await click(button('Einheit beenden'));
       await expectVisible(text('Einheit beendet'), 'summary');
@@ -105,15 +115,15 @@ try {
       await page.clock.fastForward(1500);
     };
     await at(9);
-    await logSets('Obere Brustpresse', [[62.5, 10], [62.5, 10], [62.5, 9]]);
+    await logSets('Obere Brustpresse', [[60, 10], [60, 10], [62.5, 8]]);
     await at(22);
-    await logSets('Schulterdrücken', [[62.5, 10], [62.5, 9], [62.5, 8]]);
+    await logSets('Schulterdrücken', [[60, 10], [60, 9], [60, 8]]);
     await at(33);
     await logSets('Seitheben', [[12, 12], [12, 12], [12, 10]]);
     await at(42);
-    await logSets('Trizepsdrücken', [[30, 12], [30, 12], [32.5, 10]]);
+    await logSets('Trizepsdrücken', [[30, 12], [30, 12], [30, 10]]);
     await at(48);
-    await logSets('Brustpresse', [[90, 10], [92.5, 8], [95, 8]], { keepOpen: true });
+    await logSets('Brustpresse', [[87.5, 10], [90, 8], [90, 8]], { keepOpen: true });
     await at(49);
     await settle(3500); // let the record and goal pills finish
     await snap('2-session');
