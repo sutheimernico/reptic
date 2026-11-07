@@ -6,7 +6,7 @@
 
 ![Repz: Heute, a running session with a record flag, the session summary and a 1RM forecast](docs/images/hero.png)
 
-<sub>Screens from the web preview with **seeded demo data** (a fictional "Push" plan, a gym called "Fitnessstudio Nord", generated sessions). Produced by `npm run screenshots`.</sub>
+<sub>Screens from the web preview with **seeded demo data**: a fictional "Push" plan with five exercises, a gym called "Fitnessstudio Nord" and five generated weeks of history. Reproduce with `E2E_URL=… HERO_OUT=<dir> node scripts/hero.mjs` against `npx expo start --web`.</sub>
 
 ## Headline result
 
