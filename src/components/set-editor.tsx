@@ -141,6 +141,7 @@ function SetInput({
   onBlur,
   onLabelPress,
   labelAccessibilityLabel,
+  parse,
 }: {
   label: string;
   value: string;
@@ -150,8 +151,11 @@ function SetInput({
   /** Makes the small caption tappable — used by the kg field for the plate sheet. */
   onLabelPress?: () => void;
   labelAccessibilityLabel?: string;
+  /** When given, text it cannot read (a typo, an absurd value) outlines the field in red. */
+  parse?: (text: string) => unknown;
 }) {
   const c = useTheme();
+  const invalid = parse !== undefined && value.trim() !== '' && parse(value) === null;
   const { shape, fonts } = useAppTheme();
   const labelFont = { fontFamily: fonts.label };
   return (
@@ -160,7 +164,7 @@ function SetInput({
         styles.inputBox,
         {
           backgroundColor: c.backgroundElement,
-          borderColor: c.border,
+          borderColor: invalid ? c.danger : c.border,
           borderRadius: shape.radius.sm,
         },
       ]}>
@@ -169,7 +173,7 @@ function SetInput({
           onPress={onLabelPress}
           accessibilityRole="button"
           accessibilityLabel={labelAccessibilityLabel}
-          hitSlop={6}
+          hitSlop={{ top: 12, bottom: 4, left: 10, right: 10 }}
           style={styles.labelRow}>
           <Text style={[styles.inputLabel, labelFont, { color: c.accent }]}>{label}</Text>
           <Ionicons name="disc-outline" size={11} color={c.accent} />
@@ -698,6 +702,7 @@ export function SetEditor({
                     value={row.distanceText}
                     onChangeText={(t) => setField(row.id, 'distanceText', t)}
                     keyboardType="decimal-pad"
+                    parse={parseWeight}
                   />
                   <SetInput
                     label="ZEIT (min:s)"
@@ -711,6 +716,7 @@ export function SetEditor({
                     value={row.levelText}
                     onChangeText={(t) => setField(row.id, 'levelText', t)}
                     keyboardType="number-pad"
+                    parse={parseReps}
                   />
                 </>
               ) : (
@@ -720,6 +726,7 @@ export function SetEditor({
                     value={row.weightText}
                     onChangeText={(t) => setField(row.id, 'weightText', t)}
                     keyboardType="decimal-pad"
+                    parse={parseWeight}
                     onLabelPress={() => {
                       setPlateTarget(parseWeight(row.weightText));
                       setPlateOpen(true);
@@ -731,6 +738,7 @@ export function SetEditor({
                     value={row.repsText}
                     onChangeText={(t) => setField(row.id, 'repsText', t)}
                     keyboardType="number-pad"
+                    parse={parseReps}
                   />
                 </>
               )}
@@ -822,7 +830,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: 6,
   },
-  inputLabel: { fontSize: 9, letterSpacing: 0.6 },
+  inputLabel: { fontSize: 10, letterSpacing: 0.6 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   input: { fontSize: 17, padding: 0, margin: 0 },
   check: {

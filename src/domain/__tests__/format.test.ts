@@ -260,3 +260,28 @@ describe('bodyweight load', () => {
     expect(formatSetSummary([{ weightKg: 0, reps: 12 }])).toBe('Eigengewicht × 12');
   });
 });
+
+describe('strict number input', () => {
+  it('rejects typos instead of reading a prefix', () => {
+    for (const bad of ['1,5,5', '82kg', '1e3', 'abc', '-5', '', ' ', '1.2.3']) {
+      expect(parseWeight(bad)).toBeNull();
+    }
+    for (const bad of ['1e2', '8x', '-2', '3,5', '']) expect(parseReps(bad)).toBeNull();
+  });
+
+  it('still accepts the plain forms, comma or point, with stray spaces', () => {
+    expect(parseWeight('82,5')).toBe(82.5);
+    expect(parseWeight(' 82.5 ')).toBe(82.5);
+    expect(parseWeight('0')).toBe(0);
+    expect(parseWeight(',5')).toBe(0.5);
+    expect(parseReps('08')).toBe(8);
+  });
+
+  it('caps absurd values', () => {
+    expect(parseWeight('1000')).toBe(1000);
+    expect(parseWeight('1000,5')).toBeNull();
+    expect(parseWeight('99999999')).toBeNull();
+    expect(parseReps('999')).toBe(999);
+    expect(parseReps('1000')).toBeNull();
+  });
+});

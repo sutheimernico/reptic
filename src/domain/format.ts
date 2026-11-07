@@ -19,23 +19,38 @@ export function formatKg(kg: number): string {
   return `${formatWeight(Math.round(kg * 10) / 10)} kg`;
 }
 
+/** Upper bounds that keep a slipped finger ("9999999") out of volume, records and charts. */
+export const MAX_WEIGHT_KG = 1000;
+export const MAX_REPS = 999;
+
+const DECIMAL_INPUT = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+
 /**
  * Parse a weight input ("82,5" or "82.5") to kg. Returns null for anything
- * that is not a finite, non-negative number — a set cannot weigh less than
- * bodyweight-only (0 kg).
+ * that is not one plain non-negative number up to MAX_WEIGHT_KG — "1,5,5",
+ * "82kg" and "1e3" are typos, not 1.5, 82 and 1000. 0 stays valid
+ * (bodyweight-only set).
  */
 export function parseWeight(text: string): number | null {
-  const n = parseFloat(text.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = parseDecimal(text);
+  return n !== null && n <= MAX_WEIGHT_KG ? n : null;
+}
+
+/** One plain non-negative number, comma or point, without an upper bound (week goals reach 5 digits). */
+export function parseDecimal(text: string): number | null {
+  const t = text.trim();
+  return DECIMAL_INPUT.test(t) ? parseFloat(t.replace(',', '.')) : null;
 }
 
 /**
  * Parse a reps input to a whole number. Returns null for anything that is
- * not a finite, non-negative integer.
+ * not a plain non-negative integer up to MAX_REPS.
  */
 export function parseReps(text: string): number | null {
-  const n = parseInt(text, 10);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const t = text.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = parseInt(t, 10);
+  return n <= MAX_REPS ? n : null;
 }
 
 /** How a set's load reads: `80 kg`, or `Eigengewicht` when no weight (or a typed 0) was entered. */

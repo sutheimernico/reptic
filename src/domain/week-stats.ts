@@ -4,7 +4,7 @@
  * rows. Weeks are local-time ISO weeks (see `weeks.ts`).
  */
 
-import { parseWeight } from '@/domain/format';
+import { parseDecimal } from '@/domain/format';
 import {
   detectPersonalRecords,
   NO_BESTS,
@@ -173,9 +173,9 @@ export type GoalInput = { action: 'clear' } | { action: 'set'; value: string } |
 export function normalizeGoalInput(text: string): GoalInput {
   const trimmed = text.trim();
   if (trimmed === '') return { action: 'clear' };
-  // parseWeight alone would read "25.000" as 25 — a German user means 25 000.
+  // parseDecimal alone would read "25.000" as 25 — a German user means 25 000.
   const thousands = /^\d{1,3}(\.\d{3})+$/.test(trimmed);
-  const n = parseWeight(thousands ? trimmed.replace(/\./g, '') : trimmed);
+  const n = parseDecimal(thousands ? trimmed.replace(/\./g, '') : trimmed);
   if (n === null || n <= 0) return { action: 'invalid' };
   return { action: 'set', value: String(n) };
 }

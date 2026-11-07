@@ -102,6 +102,19 @@ describe('sets in the session', () => {
     });
   });
 
+  it('does not store a typo as a weight', async () => {
+    const { view, workoutExerciseId } = await openExercise();
+
+    await fireEvent.changeText(view.getByLabelText('KG'), '1,5,5');
+    await fireEvent.changeText(view.getByLabelText('WDH'), '9');
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    await waitFor(async () => {
+      const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
+      expect(saved).toMatchObject({ weightKg: null, reps: 9, done: true });
+    });
+  });
+
   it('marks a personal record once the exercise has enough history', async () => {
     await pastSession(1, 80, 8);
     await pastSession(2, 80, 8);
