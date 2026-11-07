@@ -35,7 +35,7 @@ describe('WeekGoalFields', () => {
   it('clears the goal when emptied so the suggestion returns', async () => {
     await setSetting(db, 'week_goal_kg', '25000');
     const view = await renderWithProviders(<WeekGoalFields />);
-    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25000'));
+    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25.000'));
     await type(view, 'Wochenziel (kg)', '');
     await waitFor(async () => expect(await getSetting(db, 'week_goal_kg')).toBeNull());
   });
@@ -43,9 +43,9 @@ describe('WeekGoalFields', () => {
   it('puts the stored value back after nonsense', async () => {
     await setSetting(db, 'week_goal_kg', '25000');
     const view = await renderWithProviders(<WeekGoalFields />);
-    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25000'));
+    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25.000'));
     await type(view, 'Wochenziel (kg)', 'viel');
-    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25000'));
+    await waitFor(() => expect(view.getByLabelText('Wochenziel (kg)').props.value).toBe('25.000'));
     expect(await getSetting(db, 'week_goal_kg')).toBe('25000');
   });
 });

@@ -6,13 +6,16 @@ import { ThemedText } from '@/components/themed-text';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { deleteSetting, getSetting, setSetting } from '@/db';
-import { formatWeight } from '@/domain/format';
+import { formatWeight, groupThousands } from '@/domain/format';
 import {
   normalizeGoalInput,
   WEEK_GOAL_KG_SETTING,
   WEEK_GOAL_KM_SETTING,
 } from '@/domain/week-stats';
 import { showSaveError } from '@/lib/alerts';
+
+/** "2.500" like the Heute hero; below 1000 (and for km) it is the plain comma number. */
+const shownGoal = (n: number) => (n >= 1000 && Number.isInteger(n) ? groupThousands(n) : formatWeight(n));
 
 function GoalField({ label, settingKey }: { label: string; settingKey: string }) {
   const db = useSQLiteContext();
@@ -22,7 +25,7 @@ function GoalField({ label, settingKey }: { label: string; settingKey: string })
 
   useEffect(() => {
     getSetting(db, settingKey).then((v) => {
-      const shown = v === null ? '' : formatWeight(Number(v));
+      const shown = v === null ? '' : shownGoal(Number(v));
       setStored(shown);
       setText(shown);
     });
@@ -42,7 +45,7 @@ function GoalField({ label, settingKey }: { label: string; settingKey: string })
         return;
       }
       await setSetting(db, settingKey, input.value);
-      const shown = formatWeight(Number(input.value));
+      const shown = shownGoal(Number(input.value));
       setStored(shown);
       setText(shown);
     } catch (error) {

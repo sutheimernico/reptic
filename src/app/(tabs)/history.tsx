@@ -11,7 +11,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { Screen, SCREEN_BODY_PADDING } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { getFinishedWorkoutSummaries, getPlans, type WorkoutSummary } from '@/db';
-import { formatSessionDate, formatVolume, plural } from '@/domain/format';
+import { formatSessionDate, formatVolume, joinMeta, plural } from '@/domain/format';
 import type { Plan } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -60,10 +60,12 @@ export default function HistoryScreen() {
             .filter((p): p is Plan => Boolean(p));
           const colors = plans.map((p) => p.color);
           const dateLabel = formatSessionDate(s.finishedAt ?? s.startedAt);
-          const summary =
-            `${s.gymName} · ` +
-            `${plural(s.exerciseCount, 'Übung', 'Übungen')} · ${plural(s.setCount, 'Satz', 'Sätze')}` +
-            (s.volume > 0 ? ` · ${formatVolume(s.volume)}` : '');
+          const summary = joinMeta(
+            s.gymName,
+            plural(s.exerciseCount, 'Übung', 'Übungen'),
+            plural(s.setCount, 'Satz', 'Sätze'),
+            ...(s.volume > 0 ? [formatVolume(s.volume)] : []),
+          );
           const a11yLabel =
             `${dateLabel}. ` +
             (plans.length ? `Pläne: ${plans.map((p) => p.name).join(', ')}. ` : '') +

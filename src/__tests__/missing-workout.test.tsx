@@ -5,6 +5,8 @@ jest.mock('expo-sqlite', () => require('@/test-support/expo-sqlite-mock'));
 jest.mock('react-native-reorderable-list', () => ({
   __esModule: true,
   default: require('react-native').FlatList,
+  NestedReorderableList: require('react-native').FlatList,
+  ScrollViewContainer: require('react-native').ScrollView,
   reorderItems: <T,>(items: T[]) => items,
   useReorderableDrag: () => () => {},
 }));

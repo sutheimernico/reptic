@@ -181,6 +181,14 @@ export function formatVolume(kg: number): string {
   return `${groupThousands(Math.round(kg))} kg`;
 }
 
+/**
+ * A meta line like "Gym · 1 Übung · 1 Satz · 840 kg". Each item stays in one piece and a separator
+ * stays with the item after it, so a wrap never leaves a dangling "·" at the end of a line.
+ */
+export function joinMeta(head: string, ...items: string[]): string {
+  return [head, ...items.map((i) => i.replace(/ /g, '\u00A0'))].join(' ·\u00A0');
+}
+
 /** A distance for summaries: `5,5 km`. */
 export function formatDistance(km: number): string {
   return `${formatWeight(km)} km`;

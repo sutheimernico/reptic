@@ -10,7 +10,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { getFinishedWorkoutSummaries, getPlans, type WorkoutSummary } from '@/db';
 import { buildMonthGrid, localDayOf, monthTitle, shiftMonth } from '@/domain/calendar';
-import { formatSessionDate, formatVolume, plural } from '@/domain/format';
+import { formatSessionDate, formatVolume, joinMeta, plural } from '@/domain/format';
 import type { Plan } from '@/domain/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useNow } from '@/hooks/use-resume';
@@ -142,10 +142,12 @@ export default function HistoryCalendarScreen() {
           <View style={styles.dayList}>
             {selectedSessions.map((s) => {
               const title = formatSessionDate(s.finishedAt ?? s.startedAt);
-              const subtitle =
-                `${s.gymName} · ${plural(s.exerciseCount, 'Übung', 'Übungen')} · ` +
-                plural(s.setCount, 'Satz', 'Sätze') +
-                (s.volume > 0 ? ` · ${formatVolume(s.volume)}` : '');
+              const subtitle = joinMeta(
+                s.gymName,
+                plural(s.exerciseCount, 'Übung', 'Übungen'),
+                plural(s.setCount, 'Satz', 'Sätze'),
+                ...(s.volume > 0 ? [formatVolume(s.volume)] : []),
+              );
               return (
                 <ListRow
                   key={s.id}

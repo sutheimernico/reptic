@@ -7,6 +7,7 @@ import {
   formatSetSummary,
   formatVolume,
   formatWeight,
+  joinMeta,
   parseDuration,
   parseReps,
   parseWeight,
@@ -284,5 +285,13 @@ describe('strict number input', () => {
     expect(parseWeight('99999999')).toBeNull();
     expect(parseReps('999')).toBe(999);
     expect(parseReps('1000')).toBeNull();
+  });
+});
+
+describe('joinMeta', () => {
+  it('binds separators and units so a wrap cannot strand a dot', () => {
+    const s = joinMeta('Gym Nord', '1 Übung', '1 Satz', '840 kg');
+    expect(s).toBe('Gym Nord · 1 Übung · 1 Satz · 840 kg');
+    expect(s).not.toMatch(/· /); // no breakable space after a dot
   });
 });
