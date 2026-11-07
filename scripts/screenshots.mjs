@@ -18,7 +18,7 @@ const ALL_LOOKS = [
   { id: 'arcade', variant: 'arcade' },
   { id: 'instrument', variant: 'instrument' },
 ];
-const ALL_SIZES = ['390x844', '360x800'];
+const ALL_SIZES = ['390x844', '360x800', '820x1180'];
 const pick = (env, all, key) =>
   env ? all.filter((x) => env.split(',').includes(key(x))) : all;
 const LOOKS = pick(process.env.SHOTS_LOOKS, ALL_LOOKS, (l) => l.id);
@@ -254,6 +254,7 @@ try {
         ]) {
           await click(vis(page.getByText(name, { exact: true })).first());
           await click(button('Fortschritt ansehen'));
+          await click(button('1RM', { exact: true })); // the chart opens on the weight metric
           await expectVisible(text('geschätztes 1RM (e1RM)', { exact: false }), 'progress loaded');
           await snap(shot, 3800); // the chart draws and fades its forecast in over ~3 s in warm
           await scrollToEnd();
