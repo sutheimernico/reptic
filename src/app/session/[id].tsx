@@ -120,7 +120,7 @@ function ExerciseRow({
           />
           <Pressable
             onPressIn={drag}
-            hitSlop={6}
+            hitSlop={{ top: 0, bottom: 0, left: 14, right: 14 }}
             style={styles.grip}
             accessibilityRole="button"
             accessibilityLabel={`„${we.exercise.name}" verschieben`}>
@@ -149,7 +149,7 @@ function ExerciseRow({
           />
           <Pressable
             onPress={() => onRemove(() => {})}
-            hitSlop={6}
+            hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
             style={styles.remove}
             accessibilityRole="button"
             accessibilityLabel={`„${we.exercise.name}" entfernen`}>
@@ -195,6 +195,8 @@ export default function SessionScreen() {
   const [progress, setProgress] = useState<Map<number, SetProgress>>(new Map());
   const [gymName, setGymName] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  /** The workout row does not exist (stale link, deleted elsewhere): show a notice, not an empty session. */
+  const [missing, setMissing] = useState(false);
   /** The one exercise whose sets are folded open; opening another closes it. */
   const [openId, setOpenId] = useState<number | null>(null);
   /** Mirror of `openId` for async code that must see the exercise open *now*, not at call time. */
@@ -209,6 +211,7 @@ export default function SessionScreen() {
     getWorkout(db, workoutId)
       .then((w) => {
         setStartedAt(w?.startedAt ?? null);
+        setMissing(!w);
         return w ? getGym(db, w.gymId) : null;
       })
       .then((g) => setGymName(g?.name ?? null))
@@ -420,6 +423,19 @@ export default function SessionScreen() {
       { text: 'Beenden', onPress: () => void save() },
     ]);
   };
+
+  if (missing) {
+    return (
+      <View style={[styles.container, { backgroundColor: c.background }]}>
+        <Stack.Screen options={{ headerShown: true, title: 'Einheit' }} />
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Einheit nicht gefunden"
+          message="Sie wurde gelöscht oder es gibt sie nicht."
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

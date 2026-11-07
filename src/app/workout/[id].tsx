@@ -34,12 +34,15 @@ export default function WorkoutDetailScreen() {
   const workoutId = Number(id);
 
   const [workout, setWorkout] = useState<Workout | null>(null);
+  /** True once the workout row was looked up and does not exist (stale link, deleted elsewhere). */
+  const [missing, setMissing] = useState(false);
   const [gymName, setGymName] = useState<string | null>(null);
   const [exercises, setExercises] = useState<ExerciseWithSummary[]>([]);
 
   const load = useCallback(() => {
     getWorkout(db, workoutId).then((w) => {
       setWorkout(w);
+      setMissing(!w);
       if (w) getGym(db, w.gymId).then((g) => setGymName(g?.name ?? null));
     });
     getWorkoutExercises(db, workoutId).then(async (list) => {
@@ -81,6 +84,19 @@ export default function WorkoutDetailScreen() {
   };
 
   const dateLabel = workout ? formatSessionDate(workout.finishedAt ?? workout.startedAt) : 'Einheit';
+
+  if (missing) {
+    return (
+      <View style={[styles.container, { backgroundColor: c.background }]}>
+        <Stack.Screen options={{ headerShown: true, title: 'Einheit' }} />
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Einheit nicht gefunden"
+          message="Sie wurde gelöscht oder es gibt sie nicht."
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
