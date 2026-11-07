@@ -135,6 +135,17 @@ describe('exercise progress', () => {
     await waitFor(() => expect(again.getByText('8 Einheiten')).toBeTruthy());
   });
 
+  it('names the time span when enough sessions are too close together', async () => {
+    for (const [d, kg] of [[10, 60], [8, 62.5], [6, 65], [4, 67.5], [2, 70], [1, 72.5]]) {
+      await logSession(gymA, d, kg);
+    }
+    const view = await renderScreen();
+    await waitFor(() =>
+      expect(view.getByText(/mindestens 4 Wochen auseinanderliegen/)).toBeTruthy(),
+    );
+    expect(view.queryByText(/6 von 6/)).toBeNull();
+  });
+
   it('draws a one-session chart without NaN geometry', async () => {
     await logSession(gymA, 3, 82.5);
     const view = await renderScreen();

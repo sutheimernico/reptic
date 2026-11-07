@@ -135,6 +135,13 @@ try {
     check((await kgs.count()) === 2, 'two KG fields');
     check((await kgs.nth(1).inputValue()) === '82,5', 'set 2 pre-filled with 82,5');
     await typeInto(vis(page.getByLabel('WDH', { exact: true })).nth(1), '7');
+    // A mistyped weight must not be ticked (and stored as bodyweight): the tick is refused with a message.
+    await typeInto(kgs.nth(1), '1,5,5');
+    await click(doneBox(2));
+    await page.waitForTimeout(300);
+    check(lastDialog().includes('Gewicht unlesbar'), `typo dialog (got "${lastDialog()}")`);
+    check(await text('1/2 Sätze').isVisible(), 'typo set stays unticked (1/2)');
+    await typeInto(kgs.nth(1), '82,5');
     await click(doneBox(2));
     await expectVisible(text('2/2 Sätze'), 'progress 2/2');
   });

@@ -24,6 +24,7 @@ import {
 import {
   fitForecast,
   MIN_FORECAST_SESSIONS,
+  MIN_FORECAST_SPAN_DAYS,
   type StrengthMetric,
   strengthSeries,
 } from '@/domain/forecast';
@@ -262,7 +263,9 @@ export function StrengthInsights({
 
       {forecast.kind === 'insufficient' ? (
         <ThemedText type="small" themeColor="textSecondary">
-          {`Noch zu wenig Daten für eine Prognose (${Math.min(sessions, MIN_FORECAST_SESSIONS)} von ${MIN_FORECAST_SESSIONS} Einheiten)`}
+          {sessions >= MIN_FORECAST_SESSIONS
+            ? `Noch zu wenig Daten für eine Prognose (die Einheiten müssen mindestens ${MIN_FORECAST_SPAN_DAYS / 7} Wochen auseinanderliegen)`
+            : `Noch zu wenig Daten für eine Prognose (${sessions} von ${MIN_FORECAST_SESSIONS} Einheiten)`}
         </ThemedText>
       ) : null}
 
