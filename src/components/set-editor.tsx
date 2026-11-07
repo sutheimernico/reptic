@@ -843,7 +843,8 @@ export function SetEditor({
 const styles = StyleSheet.create({
   body: { gap: Spacing.two },
   setBlock: { gap: 2 },
-  shout: { position: 'absolute', bottom: '100%', marginBottom: 4, left: 0, right: 0, height: 150, zIndex: 5 },
+  // Below the row, over the empty hint line: above it the pill covered the exercise name.
+  shout: { position: 'absolute', top: '100%', left: 0, right: 0, height: 64, zIndex: 5 },
   settle: { position: 'absolute', top: -3, bottom: -3, left: -4, right: -4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   badge: {

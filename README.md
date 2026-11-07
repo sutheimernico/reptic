@@ -10,9 +10,9 @@
 
 ## Headline result
 
-- **564 tests in 56 suites** gate every change: pure domain logic, the data layer against real SQLite, and screens rendered against that same database (only the router and haptics are mocked). Browser click-throughs (`npm run e2e`, 246 assertions in the default look) assert effects, not just that something was clicked.
+- **571 tests in 56 suites** gate every change: pure domain logic, the data layer against real SQLite, and screens rendered against that same database (only the router and haptics are mocked). Browser click-throughs (`npm run e2e`, 246 assertions in the default look) assert effects, not just that something was clicked.
 - **Offline-first data model**: every keystroke is written to SQLite immediately, so a set survives the app being killed mid-workout; schema changes run as `PRAGMA user_version` migrations; a daily on-device backup plus JSON export/import covers device loss.
-- **Honest numbers**: a personal record is only claimed against real history (a tie is not a record, nothing is announced before three sessions), forecasts are suppressed when the data is noisy or declining, and typos such as "1,5,5" are rejected instead of being read as 1.5 kg.
+- **Honest numbers**: a personal record is only claimed against real history (a tie is not a record, nothing is announced before three sessions), forecasts are suppressed when the data is noisy or declining, and a mistyped weight such as "1,5,5" blocks the tick with a message instead of being stored as a bodyweight set.
 - **Over-the-air updates**: `npm run ship` runs typecheck, lint and tests, then publishes the commit to the phone via EAS Update; a native fingerprint keeps an update away from an APK it does not match.
 
 ## Quick start
@@ -115,7 +115,7 @@ written by the dev server, and `tsc` rejects an unknown path until they are rege
 
 ## Setup still required (device / accounts)
 
-The build environment here has no Java/Android SDK, so the following are done by hand:
+Building an APK and publishing updates need an Expo login and are done by hand:
 
 - **Run on device / APK**: `npx expo start` (Expo Go) for day-to-day; an
   [EAS build](https://docs.expo.dev/build/introduction/) (needs an Expo login) for a
