@@ -295,3 +295,15 @@ describe('joinMeta', () => {
     expect(s).not.toMatch(/· /); // no breakable space after a dot
   });
 });
+
+describe('strict duration input', () => {
+  it('rejects typos that parseFloat used to read as a prefix', () => {
+    for (const bad of ['1,5,5', '1:2:3', '1:7x', 'x', '-3', '1:75']) expect(parseDuration(bad)).toBeNull();
+  });
+
+  it('still reads minutes and mm:ss', () => {
+    expect(parseDuration('32')).toBe(1920);
+    expect(parseDuration('32,5')).toBe(1950);
+    expect(parseDuration('32:30')).toBe(1950);
+  });
+});

@@ -141,7 +141,13 @@ try {
     await page.waitForTimeout(300);
     check(lastDialog().includes('Gewicht unlesbar'), `typo dialog (got "${lastDialog()}")`);
     check(await text('1/2 Sätze').isVisible(), 'typo set stays unticked (1/2)');
-    await typeInto(kgs.nth(1), '82,5');
+    // typeInto types key by key and every key is saved: "1,5" must not survive as the stored weight.
+    // Folding the row away and open again re-reads the database.
+    await click(button(`${STRENGTH}, Sätze zuklappen`));
+    await click(button(`${STRENGTH}, Sätze aufklappen`));
+    await expectVisible(doneBox(2), 'set rows back');
+    const reread = await vis(page.getByLabel('KG', { exact: true })).nth(1).inputValue();
+    check(reread === '82,5', `typo did not leave a prefix in the database (got "${reread}")`);
     await click(doneBox(2));
     await expectVisible(text('2/2 Sätze'), 'progress 2/2');
   });

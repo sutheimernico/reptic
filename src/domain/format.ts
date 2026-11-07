@@ -78,14 +78,13 @@ export function parseDuration(text: string): number | null {
   const t = text.trim();
   if (t === '') return null;
   if (t.includes(':')) {
-    const [mm, ss] = t.split(':');
-    const m = parseInt(mm, 10);
-    const s = parseInt(ss, 10);
-    if (![m, s].every(Number.isFinite) || m < 0 || s < 0 || s >= 60) return null;
-    return m * 60 + s;
+    const parts = t.split(':');
+    if (parts.length !== 2 || !parts.every((x) => /^\d+$/.test(x))) return null;
+    const [m, s] = parts.map(Number);
+    return s >= 60 ? null : m * 60 + s;
   }
-  const minutes = parseFloat(t.replace(',', '.'));
-  return Number.isFinite(minutes) && minutes >= 0 ? Math.round(minutes * 60) : null;
+  const minutes = parseDecimal(t);
+  return minutes === null ? null : Math.round(minutes * 60);
 }
 
 /** Render seconds as "m:ss" (1950 -> "32:30"). Returns "" for null so inputs bind to it. */

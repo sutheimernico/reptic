@@ -35,7 +35,7 @@ import {
 import { breakDismissedKey } from '@/domain/break';
 import { spyOnAlert } from '@/test-support/alert';
 import { createTestDb } from '@/test-support/db';
-import { fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { act, fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 
 let db: SQLiteDatabase;
@@ -115,9 +115,32 @@ describe('sets in the session', () => {
     await fireEvent.changeText(view.getByLabelText('KG'), '1,5,5');
     await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
 
-    expect(alert).toHaveBeenCalledWith('Gewicht unlesbar', expect.stringContaining('„1,5,5"'));
+    expect(alert).toHaveBeenCalledWith('Gewicht unlesbar', expect.stringContaining('„1,5,5“'));
     const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
     expect(saved).toMatchObject({ weightKg: 80, reps: 8, done: false });
+  });
+
+  it('keeps the value from before the edit when a mistyped weight is typed key by key', async () => {
+    spyOnAlert();
+    await pastSession(1, 80, 8);
+    const { view, workoutId, workoutExerciseId } = await openExercise();
+    await fireEvent.changeText(view.getByLabelText('WDH'), '8');
+
+    // Every keystroke is saved, so "1,5" of "1,5,5" is stored on the way; it must not stay.
+    for (const prefix of ['1', '1,', '1,5', '1,5,', '1,5,5']) {
+      await fireEvent.changeText(view.getByLabelText('KG'), prefix);
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    expect((await getSetsForWorkoutExercise(db, workoutExerciseId))[0].weightKg).toBe(80);
+
+    // After a reload the field shows the stored value, and the tick is allowed on it.
+    await act(async () => view.unmount());
+    setRouteParams({ id: String(workoutId) });
+    const again = await renderWithProviders(<SessionScreen />);
+    await fireEvent.press(await again.findByLabelText('Bankdrücken, Sätze aufklappen'));
+    await waitFor(() => expect(again.getByLabelText('KG').props.value).toBe('80'));
   });
 
   it('treats "82," as a number on its way, not a typo', async () => {
@@ -408,6 +431,7 @@ describe('cardio time input', () => {
     await waitFor(async () => {
       expect((await getSetsForWorkoutExercise(db, we))[0].distanceKm).toBe(5.2);
     });
+    await fireEvent(view.getByLabelText('KM'), 'blur'); // the first edit is over, 5,2 is the stored value
     await fireEvent.changeText(view.getByLabelText('KM'), '5,2,1');
     await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
 

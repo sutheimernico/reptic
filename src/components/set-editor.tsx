@@ -110,17 +110,21 @@ function fieldsOf(r: Row) {
 }
 
 const FIELD_CHECKS = [
-  { column: 'weightKg', label: 'Gewicht', text: (r: Row) => r.weightText, parse: parseWeight },
-  { column: 'reps', label: 'Wiederholungen', text: (r: Row) => r.repsText, parse: parseReps },
-  { column: 'distanceKm', label: 'Strecke', text: (r: Row) => r.distanceText, parse: parseWeight },
-  { column: 'durationSec', label: 'Zeit', text: (r: Row) => r.timeText, parse: parseDuration },
-  { column: 'level', label: 'Stufe', text: (r: Row) => r.levelText, parse: parseReps },
+  { column: 'weightKg', field: 'weightText', label: 'Gewicht', text: (r: Row) => r.weightText, parse: parseWeight },
+  { column: 'reps', field: 'repsText', label: 'Wiederholungen', text: (r: Row) => r.repsText, parse: parseReps },
+  { column: 'distanceKm', field: 'distanceText', label: 'Strecke', text: (r: Row) => r.distanceText, parse: parseWeight },
+  { column: 'durationSec', field: 'timeText', label: 'Zeit', text: (r: Row) => r.timeText, parse: parseDuration },
+  { column: 'level', field: 'levelText', label: 'Stufe', text: (r: Row) => r.levelText, parse: parseReps },
 ] as const;
 
 /** Fields that hold text the app cannot read (a typo, an absurd value). Empty fields are fine. */
 function unreadableFields(r: Row) {
   return FIELD_CHECKS.filter((f) => f.text(r).trim() !== '' && f.parse(f.text(r)) === null);
 }
+
+/** The value a text field stands for: empty is NULL, anything unreadable is NULL too (callers check first). */
+const valueOfText = (f: (typeof FIELD_CHECKS)[number], text: string) =>
+  text.trim() === '' ? null : f.parse(text);
 
 /**
  * Tint behind a set row that crossfades in when the set is ticked. Opacity only and
@@ -341,14 +345,25 @@ export function SetEditor({
     setRows(next);
   };
 
+  /** Per row and field: the readable text from before the current edit began (cleared on blur). */
+  const snapshots = useRef(new Map<string, string>());
   const writesRef = useRef<Promise<void>>(Promise.resolve());
   /** Queue a write of the set's current values; resolves once it is stored. */
   const save = (id: number): Promise<void> => {
     const write = writesRef.current.then(async () => {
       const row = rowsRef.current.find((r) => r.id === id);
       if (row) {
-        // An unreadable field keeps its last stored value instead of being overwritten with NULL.
-        await updateSet(db, id, fieldsOf(row), unreadableFields(row).map((f) => f.column));
+        // Fields save per keystroke, so the last stored value of a mistyped field would be its valid
+        // prefix ("1,5" of "1,5,5"). While the text is unreadable the value from before the edit
+        // began (`snapshots`) is written instead; without one the column is left as stored.
+        const fields: Record<string, unknown> = { ...fieldsOf(row) };
+        const keep: (typeof FIELD_CHECKS)[number]['column'][] = [];
+        for (const f of unreadableFields(row)) {
+          const snap = snapshots.current.get(`${id}:${f.field}`);
+          if (snap === undefined) keep.push(f.column);
+          else fields[f.column] = valueOfText(f, snap);
+        }
+        await updateSet(db, id, fields as ReturnType<typeof fieldsOf>, keep);
       }
     });
     // A failed write must not wedge the queue for every later keystroke.
@@ -479,6 +494,14 @@ export function SetEditor({
 
   const setField = (id: number, field: TextField, value: string) => {
     if (field === 'weightText') editedWeights.current.add(id);
+    const key = `${id}:${field}`;
+    if (!snapshots.current.has(key)) {
+      const before = rowsRef.current.find((r) => r.id === id);
+      const check = FIELD_CHECKS.find((f) => f.field === field);
+      if (before && check && !unreadableFields(before).some((f) => f.field === field)) {
+        snapshots.current.set(key, before[field]);
+      }
+    }
     const next = rowsRef.current.map((r) => (r.id === id ? { ...r, [field]: value } : r));
     commitRows(next);
     void save(id).catch(showSaveError);
@@ -497,6 +520,11 @@ export function SetEditor({
   };
 
   /** Show the time as it was stored: "32" becomes "32:00", "1:75" (not a time) clears. */
+  /** The edit of a field is over: the next one starts from whatever is stored now. */
+  const endEdit = (id: number, field: TextField) => {
+    snapshots.current.delete(`${id}:${field}`);
+  };
+
   const normalizeTime = (id: number) => {
     const row = rowsRef.current.find((r) => r.id === id);
     if (!row || row.timeText.trim() === '') return;
@@ -511,7 +539,7 @@ export function SetEditor({
     if (bad) {
       Alert.alert(
         `${bad.label} unlesbar`,
-        `„${bad.text(latest).trim()}" ist kein gültiger Wert. Korrigiere das Feld, dann kannst du den Satz abhaken.`,
+        `„${bad.text(latest).trim()}“ ist kein gültiger Wert. Korrigiere das Feld, dann kannst du den Satz abhaken.`,
       );
       return;
     }
@@ -707,13 +735,6 @@ export function SetEditor({
         const refLabel = referenceFor(prior[i]);
         return (
           <View key={row.id} style={styles.setBlock}>
-            {/* Plays above the ticked row (bottom edge = row top), so it never covers that row's
-                inputs, its reference line or the next set; touches pass through anyway. */}
-            {shout?.rowId === row.id ? (
-              <View pointerEvents="none" style={styles.shout}>
-                <Celebration key={shout.id} kind="pr" label="Neuer Rekord" visible onDone={() => setShout(null)} />
-              </View>
-            ) : null}
             <View style={styles.setRow}>
               <RowSettle done={row.done} />
               <Pressable
@@ -731,13 +752,17 @@ export function SetEditor({
                     value={row.distanceText}
                     onChangeText={(t) => setField(row.id, 'distanceText', t)}
                     keyboardType="decimal-pad"
+                    onBlur={() => endEdit(row.id, 'distanceText')}
                     parse={parseWeight}
                   />
                   <SetInput
                     label="ZEIT (min:s)"
                     value={row.timeText}
                     onChangeText={(t) => setField(row.id, 'timeText', t)}
-                    onBlur={() => normalizeTime(row.id)}
+                    onBlur={() => {
+                      normalizeTime(row.id);
+                      endEdit(row.id, 'timeText');
+                    }}
                     keyboardType="default"
                     parse={parseDuration}
                   />
@@ -746,6 +771,7 @@ export function SetEditor({
                     value={row.levelText}
                     onChangeText={(t) => setField(row.id, 'levelText', t)}
                     keyboardType="number-pad"
+                    onBlur={() => endEdit(row.id, 'levelText')}
                     parse={parseReps}
                   />
                 </>
@@ -756,6 +782,7 @@ export function SetEditor({
                     value={row.weightText}
                     onChangeText={(t) => setField(row.id, 'weightText', t)}
                     keyboardType="decimal-pad"
+                    onBlur={() => endEdit(row.id, 'weightText')}
                     parse={parseWeight}
                     onLabelPress={() => {
                       setPlateTarget(parseWeight(row.weightText));
@@ -768,6 +795,7 @@ export function SetEditor({
                     value={row.repsText}
                     onChangeText={(t) => setField(row.id, 'repsText', t)}
                     keyboardType="number-pad"
+                    onBlur={() => endEdit(row.id, 'repsText')}
                     parse={parseReps}
                   />
                 </>
@@ -829,11 +857,19 @@ export function SetEditor({
       })}
 
       <Button label="Satz" icon="add" variant="secondary" onPress={addSet} />
-      <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-        {isCardio
-          ? 'Tipp: Satz-Nummer lange drücken zum Löschen.'
-          : 'Tipp: Satz-Nummer lange drücken zum Löschen · „KG" antippen zeigt die Scheiben.'}
-      </ThemedText>
+      <View>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+          {isCardio
+            ? 'Tipp: Satz-Nummer lange drücken zum Löschen.'
+            : 'Tipp: Satz-Nummer lange drücken zum Löschen · „KG“ antippen zeigt die Scheiben.'}
+        </ThemedText>
+        {/* The record pill plays over the static tip text: nothing tappable or informative underneath. */}
+        {shout ? (
+          <View pointerEvents="none" style={styles.shout}>
+            <Celebration key={shout.id} kind="pr" label="Neuer Rekord" visible onDone={() => setShout(null)} />
+          </View>
+        ) : null}
+      </View>
 
       <PlateSheet targetKg={plateTarget} visible={plateOpen} onClose={() => setPlateOpen(false)} />
     </View>
@@ -843,8 +879,7 @@ export function SetEditor({
 const styles = StyleSheet.create({
   body: { gap: Spacing.two },
   setBlock: { gap: 2 },
-  // Below the row, over the empty hint line: above it the pill covered the exercise name.
-  shout: { position: 'absolute', top: '100%', left: 0, right: 0, height: 64, zIndex: 5 },
+  shout: { position: 'absolute', top: -14, bottom: -14, left: 0, right: 0, zIndex: 5 },
   settle: { position: 'absolute', top: -3, bottom: -3, left: -4, right: -4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   badge: {
