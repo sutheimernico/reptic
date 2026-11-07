@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -21,6 +21,7 @@ import {
 } from '@/domain/plates';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
+import { MAX_APP_WIDTH } from '@/theme/frame';
 import { timingFor } from '@/theme/motion';
 
 const SLIDE_PX = 36;
@@ -87,66 +88,70 @@ export function PlateSheet({
       transparent
       animationType="none"
       onRequestClose={onClose}>
-      <Animated.View style={[styles.dim, backdropStyle]} pointerEvents="none" />
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen">
-        {/* Swallow taps inside the card so they don't dismiss the sheet. */}
-        <AnimatedCard
-          style={[
-            styles.card,
-            {
-              backgroundColor: c.card,
-              borderColor: c.border,
-              borderWidth: shape.borderWidth,
-              borderRadius: shape.radius.lg,
-            },
-            cardStyle,
-          ]}
-          onPress={() => {}}>
-          <ThemedText style={styles.title}>
-            {targetKg === null ? 'Hantelscheiben' : `${formatWeight(targetKg)} kg auflegen`}
-          </ThemedText>
+      {/* The Modal is a window-sized portal on web: keep scrim and sheet in the same centred column as the app. */}
+      <View style={styles.column}>
+        <Animated.View style={[styles.dim, backdropStyle]} pointerEvents="none" />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen">
+          {/* Swallow taps inside the card so they don't dismiss the sheet. */}
+          <AnimatedCard
+            style={[
+              styles.card,
+              {
+                backgroundColor: c.card,
+                borderColor: c.border,
+                borderWidth: shape.borderWidth,
+                borderRadius: shape.radius.lg,
+              },
+              cardStyle,
+            ]}
+            onPress={() => {}}>
+            <ThemedText style={styles.title}>
+              {targetKg === null ? 'Hantelscheiben' : `${formatWeight(targetKg)} kg auflegen`}
+            </ThemedText>
 
-          {!setup ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Lade …
-            </ThemedText>
-          ) : solution === null ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {targetKg === null
-                ? 'Trag erst ein Gewicht ein.'
-                : `Leichter als die Stange (${formatWeight(setup.barKg)} kg).`}
-            </ThemedText>
-          ) : (
-            <>
-              <ThemedText variant="numeric" style={styles.plates}>
-                {solution.perSide.length === 0
-                  ? 'Nur die Stange'
-                  : `pro Seite: ${solution.perSide.map(formatWeight).join(' + ')}`}
+            {!setup ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Lade …
               </ThemedText>
-              {solution.exact ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {`Stange ${formatWeight(setup.barKg)} kg + beide Seiten = ${formatWeight(solution.totalKg)} kg.`}
+            ) : solution === null ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {targetKg === null
+                  ? 'Trag erst ein Gewicht ein.'
+                  : `Leichter als die Stange (${formatWeight(setup.barKg)} kg).`}
+              </ThemedText>
+            ) : (
+              <>
+                <ThemedText variant="numeric" style={styles.plates}>
+                  {solution.perSide.length === 0
+                    ? 'Nur die Stange'
+                    : `pro Seite: ${solution.perSide.map(formatWeight).join(' + ')}`}
                 </ThemedText>
-              ) : (
-                <ThemedText type="small" themeColor="danger">
-                  {`Mit deinen Scheiben nicht exakt stellbar. Nächste: ${formatWeight(solution.totalKg)} kg${
-                    solution.nextHigherKg === null
-                      ? ''
-                      : ` oder ${formatWeight(solution.nextHigherKg)} kg`
-                  }.`}
-                </ThemedText>
-              )}
-            </>
-          )}
+                {solution.exact ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {`Stange ${formatWeight(setup.barKg)} kg + beide Seiten = ${formatWeight(solution.totalKg)} kg.`}
+                  </ThemedText>
+                ) : (
+                  <ThemedText type="small" themeColor="danger">
+                    {`Mit deinen Scheiben nicht exakt stellbar. Nächste: ${formatWeight(solution.totalKg)} kg${
+                      solution.nextHigherKg === null
+                        ? ''
+                        : ` oder ${formatWeight(solution.nextHigherKg)} kg`
+                    }.`}
+                  </ThemedText>
+                )}
+              </>
+            )}
 
-          <Button label="Schließen" variant="secondary" onPress={onClose} />
-        </AnimatedCard>
-      </Pressable>
+            <Button label="Schließen" variant="secondary" onPress={onClose} />
+          </AnimatedCard>
+        </Pressable>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  column: { flex: 1, width: '100%', maxWidth: MAX_APP_WIDTH, alignSelf: 'center' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
   backdrop: {
     flex: 1,
