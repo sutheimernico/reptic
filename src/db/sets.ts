@@ -97,17 +97,31 @@ export interface SetFields {
   done: boolean;
 }
 
-/** Update all value columns of a set (missing fields become NULL). */
-export async function updateSet(db: SQLiteDatabase, id: number, fields: SetFields): Promise<void> {
+const SET_COLUMNS = {
+  weightKg: 'weight_kg',
+  reps: 'reps',
+  distanceKm: 'distance_km',
+  durationSec: 'duration_sec',
+  level: 'level',
+} as const;
+
+/**
+ * Update all value columns of a set (missing fields become NULL). Columns named in `keep` are left
+ * as stored — the editor passes the fields whose text it cannot read, so a half-typed or mistyped
+ * value never overwrites the last valid one.
+ */
+export async function updateSet(
+  db: SQLiteDatabase,
+  id: number,
+  fields: SetFields,
+  keep: ReadonlyArray<keyof typeof SET_COLUMNS> = [],
+): Promise<void> {
+  const cols = (Object.keys(SET_COLUMNS) as Array<keyof typeof SET_COLUMNS>).filter(
+    (k) => !keep.includes(k),
+  );
   await db.runAsync(
-    `UPDATE workout_sets
-       SET weight_kg = ?, reps = ?, distance_km = ?, duration_sec = ?, level = ?, done = ?
-     WHERE id = ?`,
-    fields.weightKg ?? null,
-    fields.reps ?? null,
-    fields.distanceKm ?? null,
-    fields.durationSec ?? null,
-    fields.level ?? null,
+    `UPDATE workout_sets SET ${[...cols.map((k) => `${SET_COLUMNS[k]} = ?`), 'done = ?'].join(', ')} WHERE id = ?`,
+    ...cols.map((k) => fields[k] ?? null),
     fields.done ? 1 : 0,
     id,
   );

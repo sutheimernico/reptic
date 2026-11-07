@@ -274,6 +274,7 @@ describe('strict number input', () => {
     expect(parseWeight(' 82.5 ')).toBe(82.5);
     expect(parseWeight('0')).toBe(0);
     expect(parseWeight(',5')).toBe(0.5);
+    expect(parseWeight('82,')).toBe(82);
     expect(parseReps('08')).toBe(8);
   });
 

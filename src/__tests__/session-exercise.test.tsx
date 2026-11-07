@@ -102,16 +102,37 @@ describe('sets in the session', () => {
     });
   });
 
-  it('does not store a typo as a weight', async () => {
+  it('blocks the tick on a mistyped weight and keeps the last valid one', async () => {
+    const alert = spyOnAlert();
+    await pastSession(1, 80, 8);
     const { view, workoutExerciseId } = await openExercise();
-
-    await fireEvent.changeText(view.getByLabelText('KG'), '1,5,5');
-    await fireEvent.changeText(view.getByLabelText('WDH'), '9');
-    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
-
+    await fireEvent.changeText(view.getByLabelText('WDH'), '8');
     await waitFor(async () => {
       const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
-      expect(saved).toMatchObject({ weightKg: null, reps: 9, done: true });
+      expect(saved.weightKg).toBe(80);
+    });
+
+    await fireEvent.changeText(view.getByLabelText('KG'), '1,5,5');
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    expect(alert).toHaveBeenCalledWith('Gewicht unlesbar', expect.stringContaining('„1,5,5"'));
+    const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
+    expect(saved).toMatchObject({ weightKg: 80, reps: 8, done: false });
+  });
+
+  it('treats "82," as a number on its way, not a typo', async () => {
+    const alert = spyOnAlert();
+    alert.mockClear(); // the spy is shared with earlier tests of this file
+    const { view, workoutExerciseId } = await openExercise();
+
+    await fireEvent.changeText(view.getByLabelText('KG'), '82,');
+    await fireEvent.changeText(view.getByLabelText('WDH'), '8');
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    expect(alert).not.toHaveBeenCalled();
+    await waitFor(async () => {
+      const [saved] = await getSetsForWorkoutExercise(db, workoutExerciseId);
+      expect(saved).toMatchObject({ weightKg: 82, done: true });
     });
   });
 
@@ -374,6 +395,26 @@ describe('sets in the session', () => {
 });
 
 describe('cardio time input', () => {
+  it('blocks the tick on an unreadable distance and keeps the stored one', async () => {
+    const alert = spyOnAlert();
+    const treadmill = await createExercise(db, 'Laufband', 'Cardio');
+    const workoutId = await startWorkout(db, [], gymId, '2026-08-09T10:00:00.000Z');
+    const we = await addWorkoutExercise(db, workoutId, treadmill);
+    setRouteParams({ id: String(workoutId) });
+    const view = await renderWithProviders(<SessionScreen />);
+    await fireEvent.press(await view.findByLabelText('Laufband, Sätze aufklappen'));
+
+    await fireEvent.changeText(await view.findByLabelText('KM'), '5,2');
+    await waitFor(async () => {
+      expect((await getSetsForWorkoutExercise(db, we))[0].distanceKm).toBe(5.2);
+    });
+    await fireEvent.changeText(view.getByLabelText('KM'), '5,2,1');
+    await fireEvent.press(view.getByLabelText('Satz 1 erledigt'));
+
+    expect(alert).toHaveBeenCalledWith('Strecke unlesbar', expect.any(String));
+    expect((await getSetsForWorkoutExercise(db, we))[0]).toMatchObject({ distanceKm: 5.2, done: false });
+  });
+
   it('shows the time the way it was stored once the field is left', async () => {
     const treadmill = await createExercise(db, 'Laufband', 'Cardio');
     const workoutId = await startWorkout(db, [], gymId, '2026-08-09T10:00:00.000Z');

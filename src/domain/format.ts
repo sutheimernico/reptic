@@ -23,7 +23,8 @@ export function formatKg(kg: number): string {
 export const MAX_WEIGHT_KG = 1000;
 export const MAX_REPS = 999;
 
-const DECIMAL_INPUT = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+// "82," is a number being typed, not a typo.
+const DECIMAL_INPUT = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
 
 /**
  * Parse a weight input ("82,5" or "82.5") to kg. Returns null for anything

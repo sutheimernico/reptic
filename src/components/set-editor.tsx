@@ -109,6 +109,19 @@ function fieldsOf(r: Row) {
   };
 }
 
+const FIELD_CHECKS = [
+  { column: 'weightKg', label: 'Gewicht', text: (r: Row) => r.weightText, parse: parseWeight },
+  { column: 'reps', label: 'Wiederholungen', text: (r: Row) => r.repsText, parse: parseReps },
+  { column: 'distanceKm', label: 'Strecke', text: (r: Row) => r.distanceText, parse: parseWeight },
+  { column: 'durationSec', label: 'Zeit', text: (r: Row) => r.timeText, parse: parseDuration },
+  { column: 'level', label: 'Stufe', text: (r: Row) => r.levelText, parse: parseReps },
+] as const;
+
+/** Fields that hold text the app cannot read (a typo, an absurd value). Empty fields are fine. */
+function unreadableFields(r: Row) {
+  return FIELD_CHECKS.filter((f) => f.text(r).trim() !== '' && f.parse(f.text(r)) === null);
+}
+
 /**
  * Tint behind a set row that crossfades in when the set is ticked. Opacity only and
  * absolutely positioned, so it never moves the inputs or fights the keyboard.
@@ -155,7 +168,9 @@ function SetInput({
   parse?: (text: string) => unknown;
 }) {
   const c = useTheme();
-  const invalid = parse !== undefined && value.trim() !== '' && parse(value) === null;
+  // Red only once the field was left: "82," on the way to "82,5" is not an error.
+  const [touched, setTouched] = useState(false);
+  const invalid = touched && parse !== undefined && value.trim() !== '' && parse(value) === null;
   const { shape, fonts } = useAppTheme();
   const labelFont = { fontFamily: fonts.label };
   return (
@@ -185,7 +200,10 @@ function SetInput({
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
-        onBlur={onBlur}
+        onBlur={() => {
+          setTouched(true);
+          onBlur?.();
+        }}
         keyboardType={keyboardType}
         placeholder="—"
         placeholderTextColor={c.placeholder}
@@ -328,7 +346,10 @@ export function SetEditor({
   const save = (id: number): Promise<void> => {
     const write = writesRef.current.then(async () => {
       const row = rowsRef.current.find((r) => r.id === id);
-      if (row) await updateSet(db, id, fieldsOf(row));
+      if (row) {
+        // An unreadable field keeps its last stored value instead of being overwritten with NULL.
+        await updateSet(db, id, fieldsOf(row), unreadableFields(row).map((f) => f.column));
+      }
     });
     // A failed write must not wedge the queue for every later keystroke.
     writesRef.current = write.catch(() => {});
@@ -486,6 +507,14 @@ export function SetEditor({
   const toggleDone = (row: Row) => {
     let latest = rowsRef.current.find((r) => r.id === row.id) ?? row;
     const next = !latest.done;
+    const bad = next ? unreadableFields(latest)[0] : undefined;
+    if (bad) {
+      Alert.alert(
+        `${bad.label} unlesbar`,
+        `„${bad.text(latest).trim()}" ist kein gültiger Wert. Korrigiere das Feld, dann kannst du den Satz abhaken.`,
+      );
+      return;
+    }
     if (next && !isCardio && latest.repsText.trim() === '') {
       // Ticking with the reps left empty means "as last time": take them from the reference line.
       // Without reps the set would show as done here but count nowhere — summary, history,
@@ -710,6 +739,7 @@ export function SetEditor({
                     onChangeText={(t) => setField(row.id, 'timeText', t)}
                     onBlur={() => normalizeTime(row.id)}
                     keyboardType="default"
+                    parse={parseDuration}
                   />
                   <SetInput
                     label="STUFE"
