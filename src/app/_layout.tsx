@@ -3,6 +3,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider, Stack } fro
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import { useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppBootstrap } from '@/components/app-bootstrap';
@@ -12,6 +13,7 @@ import { DATABASE_NAME } from '@/constants/app';
 import { migrateDbIfNeeded } from '@/db';
 import { installWebAlert } from '@/lib/web-alert';
 import { FONT_MAP } from '@/theme/fonts';
+import { frameStyle } from '@/theme/frame';
 import { stackHeaderOptions } from '@/theme/header';
 import { ThemeProvider, useThemeMode } from '@/theme/theme-provider';
 
@@ -43,6 +45,7 @@ export default function RootLayout() {
 function ThemedNavigation() {
   const { theme } = useThemeMode();
   const { scheme, colors } = theme;
+  const { width } = useWindowDimensions();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,
@@ -58,8 +61,12 @@ function ThemedNavigation() {
   return (
     <NavThemeProvider value={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false, ...stackHeaderOptions(theme) }} />
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={[frameStyle(width), { borderColor: colors.border }]}>
+          <AnimatedSplashOverlay />
+          <Stack screenOptions={{ headerShown: false, ...stackHeaderOptions(theme) }} />
+        </View>
+      </View>
     </NavThemeProvider>
   );
 }

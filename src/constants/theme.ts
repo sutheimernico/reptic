@@ -18,4 +18,5 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+// Web (the preview and screenshots) draws the same floating tab bar as Android.
+export const BottomTabInset = Platform.select({ ios: 50, android: 80, default: 80 });
