@@ -1,10 +1,33 @@
-# Reptic (Repz)
+# Repz
 
-An offline-first **gym tracking app** for Android, built with Expo / React Native.
-Every session is stored locally; while training you see **"letztes Mal" per set**:
-last time's weight is pre-filled (editable), reps are typed fresh, and a grey
-`↳ letztes Mal: 80 kg × 8` line shows the target to beat. Single user, no backend,
-no account. The UI is in German.
+[![CI](https://github.com/sutheimernico/reptic/actions/workflows/ci.yml/badge.svg)](https://github.com/sutheimernico/reptic/actions/workflows/ci.yml)
+
+**An offline-first gym tracker for Android that shows what you lifted last time, set by set, and tells you when to go heavier.** Expo / React Native / TypeScript, local SQLite, no backend, no account. The UI is in German.
+
+![Repz: Heute, a running session with a record flag, the session summary and a 1RM forecast](docs/images/hero.png)
+
+<sub>Screens from the web preview with **seeded demo data** (a fictional "Push" plan, a gym called "Fitnessstudio Nord", generated sessions). Produced by `npm run screenshots`.</sub>
+
+## Headline result
+
+- **564 tests in 56 suites** gate every change: pure domain logic, the data layer against real SQLite, and screens rendered against that same database (only the router and haptics are mocked). Browser click-throughs (`npm run e2e`, 246 assertions in the default look) assert effects, not just that something was clicked.
+- **Offline-first data model**: every keystroke is written to SQLite immediately, so a set survives the app being killed mid-workout; schema changes run as `PRAGMA user_version` migrations; a daily on-device backup plus JSON export/import covers device loss.
+- **Honest numbers**: a personal record is only claimed against real history (a tie is not a record, nothing is announced before three sessions), forecasts are suppressed when the data is noisy or declining, and typos such as "1,5,5" are rejected instead of being read as 1.5 kg.
+- **Over-the-air updates**: `npm run ship` runs typecheck, lint and tests, then publishes the commit to the phone via EAS Update; a native fingerprint keeps an update away from an APK it does not match.
+
+## Quick start
+
+```bash
+npm ci
+npx expo start --web     # browser preview on http://localhost:8081
+npx expo start           # Expo Go or a dev build on a phone
+```
+
+CI (`.github/workflows/ci.yml`) runs exactly the local gate:
+
+```bash
+npm run typecheck && npm run lint && npm test
+```
 
 ## Features
 
@@ -69,25 +92,12 @@ token system. No state/styling framework.
 Rule: `domain/` must never import from `db/`, `app/`, or any native module, so the
 core stays testable in plain Node/Jest.
 
-## Develop
-
-```bash
-npm install
-npx expo start        # open in Expo Go or a dev build
-```
-
-Gate (green before every commit):
-
-```bash
-npm run typecheck     # tsc --noEmit
-npm test              # jest (domain, db against real SQLite, and screens)
-npm run lint          # expo lint
-```
+## Tests
 
 Jest pins `TZ=Europe/Berlin` (`jest.global-setup.js`): week and break maths are DST-sensitive,
 so results do not depend on the machine's timezone.
 
-Browser click-through (needs `npx expo start`, web on :8081; uses a Playwright clock, so it is
+Browser click-through (needs `npx expo start --web`, on :8081 by default or `E2E_URL`; uses a Playwright clock, so it is
 date-independent):
 
 ```bash
@@ -117,10 +127,14 @@ The build environment here has no Java/Android SDK, so the following are done by
   bundle ("Update vom …"). The runtime version is a native fingerprint: after adding a
   native module or changing native config, `eas update` finds no compatible build — build
   a new APK instead.
-- **Cloud backup (planned, Phase 8b)**: an optional Google Sign-In that backs up to the
+- **Cloud backup (planned)**: an optional Google Sign-In that backs up to the
   user's own Google Drive (`appDataFolder`) — no backend. It needs a Google Cloud OAuth
   client (Web + Android client ID with the signing SHA-1) and a dev build (native module,
   not Expo Go). Until then, local JSON export/import covers device migration.
+
+## How this was built
+
+Spec-driven agentic development. I wrote the product spec and the constraints (offline-first, German UI, no backend, honest numbers), reviewed every change, and own verification; AI agents did the implementation inside that frame. The written specs and plans are in [`docs/superpowers/`](docs/superpowers) and the session notes in [`docs/sessions/`](docs/sessions). The tests above are the gate: nothing lands with a red typecheck, lint or test run, and UI changes are checked in a real browser run.
 
 ## Data & privacy
 
