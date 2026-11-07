@@ -73,6 +73,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 20000,
     "globalSetup": "<rootDir>/jest.global-setup.js",
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1"

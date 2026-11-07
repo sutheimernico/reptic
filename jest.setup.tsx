@@ -28,3 +28,10 @@ jest.mock('expo-router', () => {
 
 // Reanimated's worklet runtime does not exist under Jest; components render in their end state.
 jest.mock('react-native-reanimated', () => require('@/test-support/reanimated-mock'));
+
+// Schema migration progress ("[db] migrating schema v0 -> v3") would print once per test database.
+const consoleLog = console.log.bind(console);
+console.log = (...args: unknown[]) => {
+  if (typeof args[0] === 'string' && args[0].startsWith('[db]')) return;
+  consoleLog(...args);
+};
