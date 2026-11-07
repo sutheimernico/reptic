@@ -34,6 +34,7 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
   const browser = await chromium.launch({ headless: !process.env.E2E_HEADED });
   const context = await browser.newContext({
     viewport,
+    deviceScaleFactor: Number(process.env.E2E_DPR ?? 1), // 2 for README-grade screenshots
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     colorScheme: 'light',
