@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MissingRecord } from '@/components/ui/missing-record';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -113,12 +114,16 @@ export default function WorkoutSummaryScreen() {
   const [gymName, setGymName] = useState<string | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [missing, setMissing] = useState(false);
 
   const load = useCallback(() => {
     let active = true;
     (async () => {
       const current = await getWorkout(db, workoutId);
-      if (!current) return;
+      if (!current) {
+        if (active) setMissing(true);
+        return;
+      }
       const [gym, allPlans, previous, recordInputs] = await Promise.all([
         getGym(db, current.gymId),
         getPlans(db),
@@ -166,6 +171,8 @@ export default function WorkoutSummaryScreen() {
   const cmp = summary?.comparison ?? null;
   const totals = summary?.totals ?? NO_TOTALS;
   const dateLabel = workout ? formatSessionDate(workout.finishedAt ?? workout.startedAt) : '';
+
+  if (missing) return <MissingRecord title="Einheit" noun="Einheit" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

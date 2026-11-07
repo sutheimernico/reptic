@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import { MissingRecord } from '@/components/ui/missing-record';
 import { TextField } from '@/components/ui/text-field';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { createGym, deleteGym, getGym, gymHasWorkouts, setGymArchived, updateGym } from '@/db';
@@ -21,6 +22,7 @@ export default function GymEditScreen() {
   const [name, setName] = useState('');
   const [hasWorkouts, setHasWorkouts] = useState(false);
   const [archived, setArchived] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (editingId === null) return;
@@ -28,6 +30,7 @@ export default function GymEditScreen() {
     (async () => {
       const gym = await getGym(db, editingId);
       const used = await gymHasWorkouts(db, editingId);
+      if (active && !gym) setMissing(true);
       if (active && gym) {
         setName(gym.name);
         setArchived(gym.archived);
@@ -106,6 +109,8 @@ export default function GymEditScreen() {
     }
     router.back();
   };
+
+  if (missing) return <MissingRecord title="Gym" noun="Gym" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

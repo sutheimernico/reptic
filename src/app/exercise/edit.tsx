@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
+import { MissingRecord } from '@/components/ui/missing-record';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import {
   createExercise,
@@ -36,6 +37,7 @@ export default function ExerciseEditScreen() {
   // the exercise may not cross between Cardio and the rest (its sets would vanish from the views).
   const [savedGroup, setSavedGroup] = useState<MuscleGroup | null>(null);
   const [archived, setArchived] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (editingId === null) return;
@@ -43,6 +45,7 @@ export default function ExerciseEditScreen() {
     (async () => {
       const exercise = await getExercise(db, editingId);
       const history = await exerciseHasHistory(db, editingId);
+      if (active && !exercise) setMissing(true);
       if (active && exercise) {
         setName(exercise.name);
         setGroup(exercise.muscleGroup);
@@ -126,6 +129,8 @@ export default function ExerciseEditScreen() {
     }
     router.back();
   };
+
+  if (missing) return <MissingRecord title="Übung" noun="Übung" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

@@ -114,9 +114,9 @@ export async function updateSet(
   db: SQLiteDatabase,
   id: number,
   fields: SetFields,
-  keep: ReadonlyArray<keyof typeof SET_COLUMNS> = [],
+  keep: readonly (keyof typeof SET_COLUMNS)[] = [],
 ): Promise<void> {
-  const cols = (Object.keys(SET_COLUMNS) as Array<keyof typeof SET_COLUMNS>).filter(
+  const cols = (Object.keys(SET_COLUMNS) as (keyof typeof SET_COLUMNS)[]).filter(
     (k) => !keep.includes(k),
   );
   await db.runAsync(

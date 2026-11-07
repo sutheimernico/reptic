@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { MissingRecord } from '@/components/ui/missing-record';
 import { IconButton } from '@/components/ui/icon-button';
 import { ListRow } from '@/components/ui/list-row';
 import { BottomTabInset, Spacing } from '@/constants/theme';
@@ -85,18 +86,7 @@ export default function WorkoutDetailScreen() {
 
   const dateLabel = workout ? formatSessionDate(workout.finishedAt ?? workout.startedAt) : 'Einheit';
 
-  if (missing) {
-    return (
-      <View style={[styles.container, { backgroundColor: c.background }]}>
-        <Stack.Screen options={{ headerShown: true, title: 'Einheit' }} />
-        <EmptyState
-          icon="alert-circle-outline"
-          title="Einheit nicht gefunden"
-          message="Sie wurde gelöscht oder es gibt sie nicht."
-        />
-      </View>
-    );
-  }
+  if (missing) return <MissingRecord title="Einheit" noun="Einheit" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

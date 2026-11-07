@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ListRow } from '@/components/ui/list-row';
 import { TextField } from '@/components/ui/text-field';
+import { MissingRecord } from '@/components/ui/missing-record';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import {
   createPlan,
@@ -92,6 +93,7 @@ export default function PlanEditScreen() {
   const [color, setColor] = useState<string>(PLAN_COLORS[0]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -109,6 +111,7 @@ export default function PlanEditScreen() {
     (async () => {
       const plan = await getPlan(db, editingId);
       const exerciseIds = await getPlanExerciseIds(db, editingId);
+      if (active && !plan) setMissing(true);
       if (active && plan) {
         setName(plan.name);
         setColor(plan.color);
@@ -185,6 +188,8 @@ export default function PlanEditScreen() {
   const orderedSelected = selectedIds
     .map((id) => byId.get(id))
     .filter((e): e is Exercise => e !== undefined);
+
+  if (missing) return <MissingRecord title="Plan" noun="Plan" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>

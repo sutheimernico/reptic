@@ -17,6 +17,7 @@ import { SessionClock } from '@/components/session-clock';
 import { SetEditor } from '@/components/set-editor';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { MissingRecord } from '@/components/ui/missing-record';
 import { ListRow } from '@/components/ui/list-row';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
 import { Spacing } from '@/constants/theme';
@@ -120,7 +121,6 @@ function ExerciseRow({
           />
           <Pressable
             onPressIn={drag}
-            hitSlop={{ top: 0, bottom: 0, left: 14, right: 14 }}
             style={styles.grip}
             accessibilityRole="button"
             accessibilityLabel={`„${we.exercise.name}" verschieben`}>
@@ -424,18 +424,7 @@ export default function SessionScreen() {
     ]);
   };
 
-  if (missing) {
-    return (
-      <View style={[styles.container, { backgroundColor: c.background }]}>
-        <Stack.Screen options={{ headerShown: true, title: 'Einheit' }} />
-        <EmptyState
-          icon="alert-circle-outline"
-          title="Einheit nicht gefunden"
-          message="Sie wurde gelöscht oder es gibt sie nicht."
-        />
-      </View>
-    );
-  }
+  if (missing) return <MissingRecord title="Einheit" noun="Einheit" />;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
@@ -531,8 +520,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    right: Spacing.three,
-    width: 22,
+    // 40 px wide and flush against the chevron's gap, so its hit area never overlaps the row's own tap.
+    right: Spacing.three - 10,
+    width: 40,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   sets: {
