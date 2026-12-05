@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 export const BASE = process.env.E2E_URL ?? 'http://localhost:8081';
-export const T = 8000;
+export const T = Number(process.env.E2E_TIMEOUT ?? 8000); // raise on a loaded machine
 export const DAY_MS = 86_400_000;
 
 export const THEMES = {
