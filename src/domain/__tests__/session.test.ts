@@ -2,6 +2,8 @@ import { MIN_SESSIONS_FOR_PR, NO_BESTS } from '@/domain/personal-records';
 import {
   compareSessions,
   elapsedSeconds,
+  isExerciseComplete,
+  nextOpenExerciseId,
   NO_TOTALS,
   samePlanSet,
   sessionDurationSec,
@@ -126,5 +128,40 @@ describe('elapsedSeconds', () => {
   it('never runs backwards or breaks on a bad timestamp', () => {
     expect(elapsedSeconds(start, at('2026-09-27T09:59:00.000Z'))).toBe(0);
     expect(elapsedSeconds('garbage', Date.now())).toBe(0);
+  });
+});
+
+describe('nextOpenExerciseId', () => {
+  const p = (done: number, total: number) => ({ done, total });
+
+  it('opens the first exercise from the start; unopened ones count as open', () => {
+    expect(nextOpenExerciseId([1, 2, 3], new Map(), null)).toBe(1);
+  });
+
+  it('skips completed exercises', () => {
+    expect(nextOpenExerciseId([1, 2, 3], new Map([[1, p(3, 3)]]), null)).toBe(2);
+  });
+
+  it('moves on to the next exercise after the given one', () => {
+    expect(nextOpenExerciseId([1, 2, 3], new Map([[1, p(3, 3)]]), 1)).toBe(2);
+  });
+
+  it('wraps to an earlier exercise that still has open sets', () => {
+    expect(nextOpenExerciseId([1, 2, 3], new Map([[2, p(2, 2)], [3, p(1, 1)]]), 3)).toBe(1);
+  });
+
+  it('returns null when everything is done', () => {
+    const all = new Map([[1, p(2, 2)], [2, p(1, 1)]]);
+    expect(nextOpenExerciseId([1, 2], all, 2)).toBeNull();
+    expect(nextOpenExerciseId([], new Map(), null)).toBeNull();
+  });
+});
+
+describe('isExerciseComplete', () => {
+  it('needs sets, all ticked', () => {
+    expect(isExerciseComplete(undefined)).toBe(false);
+    expect(isExerciseComplete({ done: 0, total: 0 })).toBe(false);
+    expect(isExerciseComplete({ done: 1, total: 2 })).toBe(false);
+    expect(isExerciseComplete({ done: 2, total: 2 })).toBe(true);
   });
 });

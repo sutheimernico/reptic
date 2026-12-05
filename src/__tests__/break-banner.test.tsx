@@ -32,6 +32,7 @@ import { breakAppliedKey } from '@/domain/break';
 import { pressAlertButton, spyOnAlert } from '@/test-support/alert';
 import { createTestDb } from '@/test-support/db';
 import { act, fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { ensureExerciseOpen } from '@/test-support/session';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 
 let db: SQLiteDatabase;
@@ -78,7 +79,7 @@ async function openScreen(workoutId: number) {
 }
 
 async function open(view: Awaited<ReturnType<typeof openScreen>>, name: string, sets: number) {
-  await fireEvent.press(await view.findByLabelText(`${name}, Sätze aufklappen`));
+  await ensureExerciseOpen(view, name);
   await waitFor(() => expect(view.getAllByLabelText(/Satz \d+ erledigt/)).toHaveLength(sets));
 }
 
@@ -94,7 +95,7 @@ describe('break banner', () => {
   it('shows nothing on the very first session', async () => {
     const { workoutId } = await newSession([pressId]);
     const view = await openScreen(workoutId);
-    await view.findByLabelText('Brustpresse, Sätze aufklappen');
+    await view.findByLabelText(/Brustpresse, Sätze (auf|zu)klappen/);
     expect(view.queryByText(/nicht im Gym/)).toBeNull();
   });
 
@@ -102,7 +103,7 @@ describe('break banner', () => {
     await pastSession(pressId, 3, [82.5]);
     const { workoutId } = await newSession([pressId]);
     const view = await openScreen(workoutId);
-    await view.findByLabelText('Brustpresse, Sätze aufklappen');
+    await view.findByLabelText(/Brustpresse, Sätze (auf|zu)klappen/);
     expect(view.queryByText(/nicht im Gym/)).toBeNull();
   });
 
@@ -125,7 +126,7 @@ describe('break banner', () => {
 
     await act(async () => view.unmount());
     const again = await openScreen(workoutId);
-    await again.findByLabelText('Brustpresse, Sätze aufklappen');
+    await again.findByLabelText(/Brustpresse, Sätze (auf|zu)klappen/);
     expect(again.queryByText(/nicht im Gym/)).toBeNull();
     await open(again, 'Brustpresse', 1);
     expect(again.getByLabelText('KG').props.value).toBe('72,5');
@@ -287,7 +288,7 @@ describe('break banner', () => {
 
     await act(async () => view.unmount());
     const again = await openScreen(workoutId);
-    await again.findByLabelText('Brustpresse, Sätze aufklappen');
+    await again.findByLabelText(/Brustpresse, Sätze (auf|zu)klappen/);
     expect(again.queryByText(/nicht im Gym/)).toBeNull();
   });
 

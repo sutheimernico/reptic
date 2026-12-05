@@ -31,6 +31,7 @@ import {
 import { pressAlertButton, spyOnAlert } from '@/test-support/alert';
 import { createTestDb } from '@/test-support/db';
 import { fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { ensureExerciseOpen } from '@/test-support/session';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 
 let db: SQLiteDatabase;
@@ -66,7 +67,7 @@ it('offers a visible "Übung entfernen" in the opened exercise', async () => {
   setRouteParams({ id: String(workoutId) });
 
   const view = await renderWithProviders(<SessionScreen />);
-  await fireEvent.press(await view.findByLabelText('Bankdrücken, Sätze aufklappen'));
+  await ensureExerciseOpen(view, 'Bankdrücken');
   await fireEvent.press(await view.findByLabelText('„Bankdrücken" entfernen'));
 
   await waitFor(async () => expect(await getWorkoutExercises(db, workoutId)).toHaveLength(0));
@@ -79,7 +80,7 @@ it('asks before removing an exercise whose reps are typed but not ticked', async
 
   const view = await renderWithProviders(<SessionScreen />);
   await view.findByText('0/1 Sätze');
-  await fireEvent.press(view.getByLabelText('Bankdrücken, Sätze aufklappen'));
+  await ensureExerciseOpen(view, 'Bankdrücken');
   await fireEvent.press(await view.findByLabelText('„Bankdrücken" entfernen'));
 
   expect(alert).toHaveBeenCalledWith('Übung entfernen?', expect.any(String), expect.any(Array));

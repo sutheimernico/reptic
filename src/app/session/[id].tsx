@@ -48,6 +48,7 @@ import {
 import { plural } from '@/domain/format';
 import { parsePlateSetup, PLATE_SETUP_SETTING } from '@/domain/plates';
 import { INCREMENT_SETTING, parseIncrement } from '@/domain/progression';
+import { isExerciseComplete, nextOpenExerciseId } from '@/domain/session';
 import { isoWeekKey, isoWeekOf } from '@/domain/weeks';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -205,10 +206,37 @@ export default function SessionScreen() {
   useEffect(() => {
     openIdRef.current = openId;
   }, [openId]);
+  /** Progress is known (an empty map before that would read as "everything open"). */
+  const [progressLoaded, setProgressLoaded] = useState(false);
+  const progressRef = useRef(progress);
+  const exercisesRef = useRef(exercises);
+  useEffect(() => {
+    progressRef.current = progress;
+    exercisesRef.current = exercises;
+  }, [progress, exercises]);
+
+  // The session starts on the first exercise with open sets, once; later reloads leave it alone.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || !progressLoaded || exercises.length === 0) return;
+    autoOpened.current = true;
+    setOpenId(
+      nextOpenExerciseId(
+        exercises.map((e) => e.id),
+        progress,
+        null,
+      ),
+    );
+  }, [exercises, progress, progressLoaded]);
 
   const load = useCallback(() => {
     getWorkoutExercises(db, workoutId).then(setExercises).catch(showLoadError);
-    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showLoadError);
+    getSetProgressForWorkout(db, workoutId)
+      .then((p) => {
+        setProgress(p);
+        setProgressLoaded(true);
+      })
+      .catch(showLoadError);
     getWorkout(db, workoutId)
       .then((w) => {
         setStartedAt(w?.startedAt ?? null);
@@ -329,7 +357,26 @@ export default function SessionScreen() {
   }, [db]);
 
   const refreshProgress = useCallback(() => {
-    getSetProgressForWorkout(db, workoutId).then(setProgress).catch(showLoadError);
+    getSetProgressForWorkout(db, workoutId)
+      .then((next) => {
+        // Ticking the last open set of the open exercise moves on to the next one. Only on that
+        // transition, so reopening a finished exercise by hand does not bounce away again.
+        const openNow = openIdRef.current;
+        if (
+          openNow !== null &&
+          !isExerciseComplete(progressRef.current.get(openNow)) &&
+          isExerciseComplete(next.get(openNow))
+        ) {
+          const following = nextOpenExerciseId(
+            exercisesRef.current.map((e) => e.id),
+            next,
+            openNow,
+          );
+          if (following !== null) setOpenId(following);
+        }
+        setProgress(next);
+      })
+      .catch(showLoadError);
     void checkGoals();
   }, [db, workoutId, checkGoals]);
 

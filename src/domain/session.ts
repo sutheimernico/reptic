@@ -127,3 +127,34 @@ export function summarizeSession({
       .filter((r) => r.kinds.length > 0),
   };
 }
+
+/** Set counts of one session exercise; an exercise without sets yet has no entry. */
+export interface ExerciseProgress {
+  total: number;
+  done: number;
+}
+
+const hasOpenSets = (p: ExerciseProgress | undefined): boolean => !p || p.done < p.total;
+
+/**
+ * The exercise to fold open next: the first one after `afterId` (list order) that still has open
+ * sets, wrapping to earlier ones; from `null` the first one overall. Null when everything is done.
+ * An exercise that was never opened has no sets yet and counts as open.
+ */
+export function nextOpenExerciseId(
+  exerciseIds: number[],
+  progress: ReadonlyMap<number, ExerciseProgress>,
+  afterId: number | null,
+): number | null {
+  const start = afterId === null ? 0 : exerciseIds.indexOf(afterId) + 1;
+  for (let i = 0; i < exerciseIds.length; i++) {
+    const id = exerciseIds[(start + i) % exerciseIds.length];
+    if (id !== afterId && hasOpenSets(progress.get(id))) return id;
+  }
+  return null;
+}
+
+/** True when the exercise has sets and all of them are ticked. */
+export function isExerciseComplete(p: ExerciseProgress | undefined): boolean {
+  return p !== undefined && p.total > 0 && p.done >= p.total;
+}

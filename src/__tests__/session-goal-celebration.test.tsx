@@ -28,6 +28,7 @@ import { getWeekProgress } from '@/db/week-stats';
 import { isoWeekKey, isoWeekOf } from '@/domain/weeks';
 import { createTestDb } from '@/test-support/db';
 import { fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { ensureExerciseOpen } from '@/test-support/session';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 
 let db: SQLiteDatabase;
@@ -45,7 +46,7 @@ async function openSession() {
   await addWorkoutExercise(db, workoutId, exerciseId);
   setRouteParams({ id: String(workoutId) });
   const view = await renderWithProviders(<SessionScreen />);
-  await fireEvent.press(await view.findByLabelText('Bankdrücken, Sätze aufklappen'));
+  await ensureExerciseOpen(view, 'Bankdrücken');
   await waitFor(() => expect(view.getByLabelText('Satz 1 erledigt')).toBeTruthy());
   return view;
 }

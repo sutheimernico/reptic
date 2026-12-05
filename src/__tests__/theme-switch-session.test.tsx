@@ -21,6 +21,7 @@ import SessionScreen from '@/app/session/[id]';
 import { addWorkoutExercise, createExercise, createGym, startWorkout } from '@/db';
 import { createTestDb } from '@/test-support/db';
 import { act, fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { ensureExerciseOpen } from '@/test-support/session';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 import { type ThemeContextValue, useThemeMode } from '@/theme/theme-provider';
 
@@ -53,7 +54,7 @@ describe('theme switch inside a running session', () => {
         <ThemeProbe />
       </>,
     );
-    await fireEvent.press(await view.findByLabelText('Bankdrücken, Sätze aufklappen'));
+    await ensureExerciseOpen(view, 'Bankdrücken');
     await waitFor(() => expect(view.getByLabelText('Satz 1 erledigt')).toBeTruthy());
 
     await fireEvent.changeText(view.getByLabelText('KG'), '82,5');

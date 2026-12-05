@@ -36,6 +36,7 @@ import { breakDismissedKey } from '@/domain/break';
 import { spyOnAlert } from '@/test-support/alert';
 import { createTestDb } from '@/test-support/db';
 import { act, fireEvent, renderWithProviders, waitFor } from '@/test-support/render';
+import { ensureExerciseOpen } from '@/test-support/session';
 import { resetRouter, setRouteParams } from '@/test-support/router';
 
 let db: SQLiteDatabase;
@@ -66,7 +67,7 @@ async function openExercise() {
   await setSetting(db, breakDismissedKey(workoutId), '1');
   setRouteParams({ id: String(workoutId) });
   const view = await renderWithProviders(<SessionScreen />);
-  await fireEvent.press(await view.findByLabelText('Bankdrücken, Sätze aufklappen'));
+  await ensureExerciseOpen(view, 'Bankdrücken');
   await waitFor(() => expect(view.getByLabelText('Satz 1 erledigt')).toBeTruthy());
   return { view, workoutId, workoutExerciseId };
 }
@@ -139,7 +140,7 @@ describe('sets in the session', () => {
     await act(async () => view.unmount());
     setRouteParams({ id: String(workoutId) });
     const again = await renderWithProviders(<SessionScreen />);
-    await fireEvent.press(await again.findByLabelText('Bankdrücken, Sätze aufklappen'));
+    await ensureExerciseOpen(again, 'Bankdrücken');
     await waitFor(() => expect(again.getByLabelText('KG').props.value).toBe('80'));
   });
 
@@ -365,8 +366,8 @@ describe('sets in the session', () => {
     setRouteParams({ id: String(workoutId) });
     const view = await renderWithProviders(<SessionScreen />);
 
-    await fireEvent.press(await view.findByLabelText('Bankdrücken, Sätze aufklappen'));
-    await fireEvent.press(view.getByLabelText('Rudern, Sätze aufklappen'));
+    // Bankdrücken is the first exercise and opens on its own; opening Rudern closes it.
+    await fireEvent.press(await view.findByLabelText('Rudern, Sätze aufklappen'));
 
     expect(view.getByLabelText('Bankdrücken, Sätze aufklappen')).toBeTruthy();
     expect(view.getByLabelText('Rudern, Sätze zuklappen')).toBeTruthy();
@@ -425,7 +426,7 @@ describe('cardio time input', () => {
     const we = await addWorkoutExercise(db, workoutId, treadmill);
     setRouteParams({ id: String(workoutId) });
     const view = await renderWithProviders(<SessionScreen />);
-    await fireEvent.press(await view.findByLabelText('Laufband, Sätze aufklappen'));
+    await ensureExerciseOpen(view, 'Laufband');
 
     await fireEvent.changeText(await view.findByLabelText('KM'), '5,2');
     await waitFor(async () => {
@@ -445,7 +446,7 @@ describe('cardio time input', () => {
     await addWorkoutExercise(db, workoutId, treadmill);
     setRouteParams({ id: String(workoutId) });
     const view = await renderWithProviders(<SessionScreen />);
-    await fireEvent.press(await view.findByLabelText('Laufband, Sätze aufklappen'));
+    await ensureExerciseOpen(view, 'Laufband');
     const time = await view.findByLabelText('ZEIT (min:s)');
 
     await fireEvent.changeText(time, '32');
