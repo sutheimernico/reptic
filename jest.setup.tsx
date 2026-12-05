@@ -21,7 +21,11 @@ jest.mock('expo-router', () => {
     useRouter: () => routerMock,
     useNavigation: () => ({ addListener: jest.fn(() => jest.fn()), dispatch: jest.fn() }),
     useLocalSearchParams: () => getRouteParams(),
-    Stack: { Screen: () => null },
+    // Renders a header button so tests can reach it; everything else in `options` is ignored.
+    Stack: {
+      Screen: ({ options }: { options?: { headerRight?: () => unknown } }) =>
+        options?.headerRight ? options.headerRight() : null,
+    },
     Link: ({ children }: { children: unknown }) => children,
   };
 });

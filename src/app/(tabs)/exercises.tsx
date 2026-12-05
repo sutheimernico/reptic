@@ -93,7 +93,10 @@ export default function ExercisesScreen() {
             // custom), so "Eigene Übung" on each row said nothing.
             subtitle={section.title === 'Archiviert' ? exercise.muscleGroup : undefined}
             onPress={() =>
-              router.push({ pathname: '/exercise/edit', params: { id: String(exercise.id) } })
+              router.push({
+                pathname: '/exercise/progress',
+                params: { id: String(exercise.id), name: exercise.name },
+              })
             }
             accessibilityLabel={
               top !== undefined ? `${exercise.name}, zuletzt ${formatKg(top)}` : undefined

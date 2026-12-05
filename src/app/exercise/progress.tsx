@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -7,6 +7,7 @@ import { StrengthInsights } from '@/components/strength-insights';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { IconButton } from '@/components/ui/icon-button';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { type ExerciseSessionEntry, getExercise, getExerciseSessionHistory } from '@/db';
 import {
@@ -24,6 +25,7 @@ export default function ExerciseProgressScreen() {
   const db = useSQLiteContext();
   const c = useTheme();
   const { shape } = useAppTheme();
+  const router = useRouter();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const exerciseId = Number(id);
 
@@ -65,7 +67,20 @@ export default function ExerciseProgressScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
-      <Stack.Screen options={{ headerShown: true, title: name || 'Fortschritt' }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: name || 'Fortschritt',
+          // Editing lives here now: the exercise list opens the progress first.
+          headerRight: () => (
+            <IconButton
+              name="create-outline"
+              accessibilityLabel="Übung bearbeiten"
+              onPress={() => router.push({ pathname: '/exercise/edit', params: { id: String(exerciseId) } })}
+            />
+          ),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {entries.length === 0 ? (
           <EmptyState
