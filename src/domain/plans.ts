@@ -27,3 +27,19 @@ export function mergePlanExercises(plans: PlanExercises[]): number[] {
   }
   return result;
 }
+
+/**
+ * The plan to suggest today: one that was never trained, else the one trained longest ago.
+ * Ties resolve to the earlier plan in the given (display) order.
+ */
+export function pickTodaysPlan(
+  plans: { id: number }[],
+  lastTrained: Record<number, string>,
+): number | null {
+  let best: { id: number; at: string } | null = null;
+  for (const { id } of plans) {
+    const at = lastTrained[id] ?? '';
+    if (best === null || at < best.at) best = { id, at };
+  }
+  return best ? best.id : null;
+}

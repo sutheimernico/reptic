@@ -1,4 +1,4 @@
-import { mergePlanExercises } from '@/domain/plans';
+import { mergePlanExercises, pickTodaysPlan } from '@/domain/plans';
 
 describe('mergePlanExercises', () => {
   it('concatenates plans in order', () => {
@@ -21,5 +21,25 @@ describe('mergePlanExercises', () => {
 
   it('handles an empty selection', () => {
     expect(mergePlanExercises([])).toEqual([]);
+  });
+});
+
+describe('pickTodaysPlan', () => {
+  const plans = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+  it('returns null without plans', () => {
+    expect(pickTodaysPlan([], {})).toBeNull();
+  });
+
+  it('prefers a plan that was never trained', () => {
+    expect(pickTodaysPlan(plans, { 1: '2026-12-01', 3: '2026-12-02' })).toBe(2);
+  });
+
+  it('takes the plan trained longest ago', () => {
+    expect(pickTodaysPlan(plans, { 1: '2026-12-03', 2: '2026-11-20', 3: '2026-12-01' })).toBe(2);
+  });
+
+  it('breaks ties by list order', () => {
+    expect(pickTodaysPlan(plans, {})).toBe(1);
   });
 });

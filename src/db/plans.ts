@@ -8,7 +8,7 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { mapPlan, type PlanRow } from '@/db/rows';
+import { mapPlan, mapWorkout, type PlanRow, type WorkoutRow } from '@/db/rows';
 import type { Plan, PlanWithExercises } from '@/domain/types';
 
 export async function getPlans(db: SQLiteDatabase): Promise<Plan[]> {
@@ -43,6 +43,18 @@ export async function getPlansWithExercises(db: SQLiteDatabase): Promise<PlanWit
     result.push({ ...plan, exerciseIds: await getPlanExerciseIds(db, plan.id) });
   }
   return result;
+}
+
+/** Per plan id, the start time of the latest finished session that included it. */
+export async function getPlanLastTrained(db: SQLiteDatabase): Promise<Record<number, string>> {
+  const rows = await db.getAllAsync<WorkoutRow>(
+    'SELECT * FROM workouts WHERE finished_at IS NOT NULL ORDER BY started_at',
+  );
+  const last: Record<number, string> = {};
+  for (const w of rows.map(mapWorkout)) {
+    for (const planId of w.planIds) last[planId] = w.startedAt;
+  }
+  return last;
 }
 
 export async function createPlan(db: SQLiteDatabase, name: string, color: string): Promise<number> {

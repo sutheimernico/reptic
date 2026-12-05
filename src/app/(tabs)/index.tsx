@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DuelCard } from '@/components/duel-card';
 import { FadeInListItem } from '@/components/motion/fade-in-list-item';
@@ -17,6 +17,7 @@ import { Spacing } from '@/constants/theme';
 import {
   getActiveWorkout,
   getGym,
+  getPlanLastTrained,
   getPlansWithExercises,
   getSetting,
   getWeekOverview,
@@ -25,6 +26,7 @@ import {
   type WeekOverview,
 } from '@/db';
 import { plural } from '@/domain/format';
+import { pickTodaysPlan } from '@/domain/plans';
 import type { Gym, PlanWithExercises, Workout } from '@/domain/types';
 import { useOnResume, useNow } from '@/hooks/use-resume';
 import { useTheme } from '@/hooks/use-theme';
@@ -44,6 +46,7 @@ export default function HeuteScreen() {
   const c = useTheme();
   const [active, setActive] = useState<Workout | null>(null);
   const [plans, setPlans] = useState<PlanWithExercises[]>([]);
+  const [lastTrained, setLastTrained] = useState<Record<number, string>>({});
   const [selected, setSelected] = useState<number[]>([]);
   const [gym, setGym] = useState<Gym | null>(null);
   const [overview, setOverview] = useState<WeekOverview | null>(null);
@@ -55,6 +58,8 @@ export default function HeuteScreen() {
     refreshNow();
     getActiveWorkout(db).then(setActive).catch(showLoadError);
     getPlansWithExercises(db).then(setPlans).catch(showLoadError);
+    // Only a suggestion: without it the first plan is proposed.
+    getPlanLastTrained(db).then(setLastTrained).catch(() => setLastTrained({}));
     getWeekOverview(db, new Date()).then(setOverview)
       // The hero is a bonus: if the stats cannot load, the rest of Heute must still work.
       .catch(() => setOverview(null));
@@ -97,20 +102,12 @@ export default function HeuteScreen() {
     router.push({ pathname: '/session/[id]', params: { id: String(id) } });
   };
 
+  const todayId = pickTodaysPlan(plans, lastTrained);
+  const todayPlan = plans.find((p) => p.id === todayId) ?? null;
+  const otherPlans = plans.filter((p) => p.id !== todayId);
+
   return (
     <Screen title="Heute" subtitle={todayLabel(now)}>
-      {overview ? (
-        <FadeInListItem index={0}>
-          <WeekHero overview={overview} />
-        </FadeInListItem>
-      ) : null}
-
-      {overview ? (
-        <FadeInListItem index={1}>
-          <DuelCard overview={overview} />
-        </FadeInListItem>
-      ) : null}
-
       {!active ? (
         <ListRow
           title={gym ? gym.name : 'Gym wählen'}
@@ -136,7 +133,7 @@ export default function HeuteScreen() {
             onPress={() => router.push({ pathname: '/session/[id]', params: { id: String(active.id) } })}
           />
         </Card>
-      ) : plans.length === 0 ? (
+      ) : todayPlan === null ? (
         <EmptyState
           icon="clipboard-outline"
           title="Noch keine Pläne"
@@ -144,17 +141,45 @@ export default function HeuteScreen() {
         />
       ) : (
         <>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-            Was machst du heute? (mehrere möglich)
-          </ThemedText>
-          {plans.map((plan) => (
+          <Card>
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              HEUTE DRAN
+            </ThemedText>
+            {/* Long-press picks the plan for a combined session, like the rows below. */}
+            <Pressable
+              onLongPress={() => toggle(todayPlan.id)}
+              accessibilityState={{ selected: selected.includes(todayPlan.id) }}
+              accessibilityLabel={`${todayPlan.name}, ${plural(todayPlan.exerciseIds.length, 'Übung', 'Übungen')}`}
+              style={styles.todayRow}>
+              <View style={[styles.dot, { backgroundColor: todayPlan.color }]} />
+              <ThemedText style={styles.resumeTitle}>{todayPlan.name}</ThemedText>
+              {selected.includes(todayPlan.id) ? (
+                <Ionicons name="checkmark-circle" size={20} color={c.accent} />
+              ) : null}
+            </Pressable>
+            <Button
+              label={`${todayPlan.name} starten`}
+              icon="barbell"
+              style={styles.resumeButton}
+              disabled={!gym}
+              onPress={() => start([todayPlan.id])}
+            />
+          </Card>
+          {otherPlans.length > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+              Anderer Plan? Antippen startet, gedrückt halten kombiniert.
+            </ThemedText>
+          ) : null}
+          {otherPlans.map((plan) => (
             <ListRow
               key={plan.id}
               title={plan.name}
               subtitle={plural(plan.exerciseIds.length, 'Übung', 'Übungen')}
               selected={selected.includes(plan.id)}
               left={<View style={[styles.dot, { backgroundColor: plan.color }]} />}
-              onPress={() => toggle(plan.id)}
+              // While a combination is being picked, a tap adds to it instead of starting.
+              onPress={() => (selected.length > 0 ? toggle(plan.id) : start([plan.id]))}
+              onLongPress={() => toggle(plan.id)}
             />
           ))}
         </>
@@ -162,12 +187,14 @@ export default function HeuteScreen() {
 
       {!active ? (
         <View style={styles.actions}>
-          <Button
-            label="Los geht's"
-            icon="barbell"
-            disabled={selected.length === 0 || !gym}
-            onPress={() => start(selected)}
-          />
+          {selected.length > 0 ? (
+            <Button
+              label="Los geht's"
+              icon="barbell"
+              disabled={!gym}
+              onPress={() => start(selected)}
+            />
+          ) : null}
           <Button
             label="Leere Einheit starten"
             variant="secondary"
@@ -175,6 +202,18 @@ export default function HeuteScreen() {
             onPress={() => start([])}
           />
         </View>
+      ) : null}
+
+      {overview ? (
+        <FadeInListItem index={0}>
+          <WeekHero overview={overview} />
+        </FadeInListItem>
+      ) : null}
+
+      {overview ? (
+        <FadeInListItem index={1}>
+          <DuelCard overview={overview} />
+        </FadeInListItem>
       ) : null}
     </Screen>
   );
@@ -184,6 +223,7 @@ const styles = StyleSheet.create({
   resumeTitle: { fontSize: 18, fontWeight: '700', marginTop: 2 },
   resumeButton: { marginTop: Spacing.three },
   hint: { marginBottom: Spacing.one },
+  todayRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   actions: { gap: Spacing.two, marginTop: Spacing.three },
 });
