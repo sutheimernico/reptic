@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { IconButton } from '@/components/ui/icon-button';
 import { ListRow } from '@/components/ui/list-row';
 import { Screen } from '@/components/ui/screen';
 import { WeekHero } from '@/components/week-hero';
@@ -107,7 +108,16 @@ export default function HeuteScreen() {
   const otherPlans = plans.filter((p) => p.id !== todayId);
 
   return (
-    <Screen title="Heute" subtitle={todayLabel(now)}>
+    <Screen
+      title="Heute"
+      subtitle={todayLabel(now)}
+      headerRight={
+        <IconButton
+          name="settings-outline"
+          accessibilityLabel="Einstellungen"
+          onPress={() => router.push('/settings')}
+        />
+      }>
       {!active ? (
         <ListRow
           title={gym ? gym.name : 'Gym wählen'}

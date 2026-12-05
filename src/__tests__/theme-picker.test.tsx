@@ -3,7 +3,7 @@ jest.mock('expo-sqlite', () => require('@/test-support/expo-sqlite-mock'));
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import SettingsScreen from '@/app/(tabs)/settings';
+import SettingsScreen from '@/app/settings';
 import { getSetting } from '@/db';
 import { createTestDb } from '@/test-support/db';
 import { fireEvent, renderWithProviders, waitFor } from '@/test-support/render';

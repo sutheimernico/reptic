@@ -13,7 +13,8 @@ import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface ScreenProps {
-  title: string;
+  /** Omit when a native stack header shows the title (pushed screens). */
+  title?: string;
   subtitle?: string;
   headerRight?: ReactNode;
   /** Set false for screens that manage their own scrolling (e.g. FlatList). */
@@ -49,7 +50,8 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.background }]}>
+    <SafeAreaView edges={title ? ['top'] : []} style={[styles.flex, { backgroundColor: c.background }]}>
+      {title ? (
       <View style={styles.header}>
         <View style={styles.flex}>
           <ThemedText variant="display" style={styles.title}>{title}</ThemedText>
@@ -61,6 +63,7 @@ export function Screen({
         </View>
         {headerRight}
       </View>
+      ) : null}
       {body}
     </SafeAreaView>
   );

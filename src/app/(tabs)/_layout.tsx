@@ -50,10 +50,6 @@ export default function TabsLayout() {
         name="history"
         options={{ title: 'Verlauf', tabBarIcon: tabIcon('time-outline', 'time') }}
       />
-      <Tabs.Screen
-        name="settings"
-        options={{ title: 'Einstellungen', tabBarIcon: tabIcon('settings-outline', 'settings') }}
-      />
     </Tabs>
   );
 }

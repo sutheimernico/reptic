@@ -8,7 +8,7 @@ import { act } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import HeuteScreen from '@/app/(tabs)/index';
-import SettingsScreen from '@/app/(tabs)/settings';
+import BackupScreen from '@/app/settings/backup';
 import HistoryCalendarScreen from '@/app/history/calendar';
 import { setSetting } from '@/db';
 import { createTestDb } from '@/test-support/db';
@@ -49,10 +49,10 @@ it('Heute moves its date label on when the app resumes the next day', async () =
   await waitFor(() => expect(screen.getByText('Donnerstag, 5. November')).toBeTruthy());
 });
 
-it('the settings backup age grows after a resume', async () => {
+it('the backup screen age grows after a resume', async () => {
   const db = await createTestDb();
   await setSetting(db, 'last_auto_backup_at', new Date(Date.now() - 3600_000 * 2).toISOString());
-  await renderWithProviders(<SettingsScreen />);
+  await renderWithProviders(<BackupScreen />);
   expect(await screen.findByText('vor 2 Stunden')).toBeTruthy();
   await resumeNextMorning();
   await waitFor(() => expect(screen.getByText('gestern')).toBeTruthy());

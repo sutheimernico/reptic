@@ -1,9 +1,9 @@
 /**
- * The skinned tab bars: same five tabs, same accessible names and selected state in every
+ * The skinned tab bars: same four tabs, same accessible names and selected state in every
  * variant, press goes through react-navigation, and the layout honours reduced motion.
  */
 jest.mock('expo-sqlite', () => require('@/test-support/expo-sqlite-mock'));
-let mockTabsProps: { screenOptions?: { animation?: string } } = {};
+let mockTabsProps: { screenOptions?: { animation?: string }; children?: unknown } = {};
 jest.mock('expo-router', () => ({
   Tabs: Object.assign(
     (props: typeof mockTabsProps) => {
@@ -25,7 +25,7 @@ import { act, fireEvent, renderWithProviders } from '@/test-support/render';
 import { type ThemeContextValue, useThemeMode } from '@/theme/theme-provider';
 import type { ThemeVariant } from '@/theme/themes';
 
-const TITLES = ['Heute', 'Pläne', 'Übungen', 'Verlauf', 'Einstellungen'];
+const TITLES = ['Heute', 'Pläne', 'Übungen', 'Verlauf'];
 const probe: { theme: ThemeContextValue | null } = { theme: null };
 const reanimated = require('react-native-reanimated') as { __setReducedMotion: (v: boolean) => void };
 
@@ -74,7 +74,7 @@ describe('tab bar variants', () => {
       });
 
       const tabs = view.getAllByRole('tab');
-      expect(tabs).toHaveLength(5);
+      expect(tabs).toHaveLength(4);
       TITLES.forEach((title, i) => {
         expect(tabs[i].props.accessibilityLabel).toBe(title);
         expect(tabs[i].props.accessibilityState).toMatchObject({ selected: i === 1 });
@@ -93,5 +93,14 @@ describe('tab layout reduced motion', () => {
     reanimated.__setReducedMotion(true);
     await renderWithProviders(<TabsLayout />);
     expect(mockTabsProps.screenOptions?.animation).toBe('none');
+  });
+});
+
+describe('tab layout', () => {
+  it('has four tabs; Einstellungen is not one of them', async () => {
+    await renderWithProviders(<TabsLayout />);
+    const names = (Array.isArray(mockTabsProps.children) ? mockTabsProps.children : [mockTabsProps.children])
+      .map((child) => (child as { props: { name: string } }).props.name);
+    expect(names).toEqual(['index', 'plans', 'exercises', 'history']);
   });
 });
