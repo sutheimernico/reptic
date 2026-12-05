@@ -7,7 +7,7 @@
 import { BASE, createKit } from './lib/e2e-kit.mjs';
 
 const kit = await createKit();
-const { page, step, check, expectVisible, expectGone, button, text, field, click, row, goTab, settle, typeInto, doneBox, problems } =
+const { page, step, check, expectVisible, expectGone, button, text, field, click, row, goTab, startPlan, settle, typeInto, doneBox, problems } =
   kit;
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -74,11 +74,15 @@ try {
     await expectVisible(text(`Übungen (${NAMES.length})`), 'all exercises selected');
     await click(button('Speichern'));
     await goTab('Heute');
-    await click(row(PLAN));
-    await click(button("Los geht's"));
+    await startPlan(PLAN);
     await expectVisible(text(`Einheit · ${GYM}`), 'session open');
     await settle(1200);
     check(JSON.stringify(await order()) === JSON.stringify(NAMES), `initial order ${await order()}`);
+    // The first exercise opens on arrival; fold it so every row has the same height for the drags.
+    await expectVisible(button(`${NAMES[0]}, Sätze zuklappen`), 'first exercise auto-opened');
+    await click(button(`${NAMES[0]}, Sätze zuklappen`));
+    await expectVisible(button(`${NAMES[0]}, Sätze aufklappen`), 'first exercise folded');
+    await settle(600);
   });
 
   await step('drag first row by its grip below the third', async () => {

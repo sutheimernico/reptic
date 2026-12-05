@@ -15,7 +15,7 @@ const PLAN = 'Push';
 const EXERCISES = ['Brustpresse', 'Obere Brustpresse', 'Schulterdrücken', 'Seitheben', 'Trizepsdrücken'];
 
 const kit = await createKit({ viewport: { width: 390, height: 844 }, clockStart: daysBefore(21), shots: OUT });
-const { page, step, expectVisible, vis, button, text, field, click, row, goTab, typeInto, settle } = kit;
+const { page, step, expectVisible, vis, button, text, field, click, row, goTab, typeInto, settle, openSettings, startPlan, openExercise } = kit;
 const snap = async (name) => {
   await settle(900);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
@@ -24,7 +24,7 @@ const firstGroup = (i) => vis(page.getByLabel(i, { exact: true }));
 
 /** Log `sets` ([kg, reps]) on an exercise of the running session. */
 async function logSets(exercise, sets, { keepOpen = false } = {}) {
-  await click(button(new RegExp(`^${exercise}, Sätze aufklappen`)));
+  await openExercise(exercise);
   await expectVisible(firstGroup('KG'), 'sets loaded');
   await settle(400);
   for (const [i, [kg, reps]] of sets.entries()) {
@@ -57,7 +57,7 @@ try {
     for (const e of EXERCISES) await click(vis(page.getByText(e, { exact: true })).last());
     await click(button('Speichern'));
     await expectVisible(text(PLAN, { exact: true }), 'plan in list');
-    await goTab('Einstellungen');
+    await openSettings();
     await typeInto(field('Wochenziel (kg)'), '9000');
     await field('Wochenziel (kg)').blur();
     await typeInto(field('Dein Name'), 'Nico');
@@ -80,8 +80,7 @@ try {
       const start = daysBefore(d);
       await page.clock.setSystemTime(start);
       await goTab('Heute');
-      await click(row(PLAN));
-      await click(button("Los geht's"));
+      await startPlan(PLAN);
       await expectVisible(text('Einheit beenden'), 'session open');
       await settle(1200); // the workout row is stored before the clock jumps
       await logSets('Brustpresse', chest);
@@ -102,12 +101,11 @@ try {
   await step('hero: Heute with a week behind it', async () => {
     await goTab('Verlauf');
     await goTab('Heute');
-    await click(row(PLAN)); // the plan is picked, so "Los geht's" is enabled in the shot
     await snap('1-heute');
   });
 
   await step('hero: today\'s session, ~50 minutes, records', async () => {
-    await click(button("Los geht's"));
+    await startPlan(PLAN);
     await expectVisible(text('Einheit beenden'), 'session open');
     await settle(1500); // the workout row is inserted before the clock jumps
     const at = async (min) => {
@@ -138,7 +136,6 @@ try {
   await step('hero: strength curve', async () => {
     await goTab('Übungen');
     await click(vis(page.getByText('Brustpresse', { exact: true })).first());
-    await click(button('Fortschritt ansehen'));
     await click(button('1RM', { exact: true }));
     await expectVisible(text('geschätztes 1RM (e1RM)', { exact: false }), 'progress loaded');
     await snap('4-progress');

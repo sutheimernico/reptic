@@ -29,7 +29,7 @@ console.log(`E2E theme: ${DARK ? 'evolved (dark)' : VARIANT}`);
 
 const kit = await createKit({ clockStart: daysBefore(61) });
 const {
-  page, step, check, expectVisible, expectGone, vis, button, text, field, doneBox, click, row, goTab,
+  page, step, check, expectVisible, expectGone, vis, button, text, field, doneBox, click, row, goTab, openSettings, startPlan, longPress, openExercise,
   expectCount, typeInto, settle, selectTheme, expectThemeFont, heroSummary, waitHero, expectNoGarbage, logSession,
   lastDialog, dialogs,
 } = kit;
@@ -47,7 +47,10 @@ try {
     await expectVisible(vis(page.getByText('Heute', { exact: true })), 'Heute title');
     await expectVisible(button('Gym wählen'), 'Gym wählen row (no gym yet)');
     await expectVisible(text('Noch keine Pläne'), 'empty plans state');
-    check((await button("Los geht's").isDisabled()) === true, "Los geht's disabled without gym/plan");
+    check((await button('Leere Einheit starten').isDisabled()) === true, 'empty session disabled without a gym');
+    check((await page.getByText('HEUTE DRAN', { exact: true }).count()) === 0, 'no "Heute dran" card without plans');
+    await expectVisible(button('Einstellungen', { exact: true }), 'settings gear in the Heute header');
+    check((await page.getByRole('tab', { name: 'Einstellungen' }).count()) === 0, 'settings is no longer a tab');
     check(/^Wochenfortschritt: 0 kg von [\d.]+ kg$/.test(await heroSummary()), 'empty week hero reads 0 kg');
     await expectNoGarbage('empty Heute');
   });
@@ -62,7 +65,7 @@ try {
       await click(button('Hell', { exact: true }));
     }
     await expectThemeFont(VARIANT);
-    await goTab('Heute');
+    await goTab('Heute'); // steps back out of the settings screen
     await expectNoGarbage('Heute after switching design');
     check(/^Wochenfortschritt: 0 kg/.test(await heroSummary()), 'hero survives the design switch');
   });
@@ -104,12 +107,16 @@ try {
   });
 
   // ---- 2d. session from plan ----------------------------------------------
-  await step('start session from plan on Heute', async () => {
+  await step('Heute leads with the "Heute dran" card and starts the session from it', async () => {
     await goTab('Heute');
-    await click(row(PLAN));
-    await click(button("Los geht's"));
+    await expectVisible(text('HEUTE DRAN', { exact: true }), 'Heute dran card');
+    await expectVisible(button(`${PLAN} starten`), 'start button names the plan');
+    check((await page.getByText('Noch keine Pläne').count()) === 0, 'empty plans state is gone');
+    await startPlan(PLAN);
     await expectVisible(text(`Einheit · ${GYM}`), 'session header with gym');
-    await expectVisible(button(`${STRENGTH}, Sätze aufklappen`), 'strength row');
+    // The first exercise with open sets is unfolded on arrival; the cardio row below stays folded.
+    await expectVisible(button(`${STRENGTH}, Sätze zuklappen`), 'strength row auto-opened');
+    await expectVisible(field('KG'), 'its set editor is on screen without a tap');
     await expectVisible(button(`${CARDIO}, Sätze aufklappen`), 'cardio row');
     // A first-ever session has no history: no break banner. The rows above prove the screen has
     // rendered; the banner's lookup is async and fades in, so give it time before asserting absence.
@@ -118,17 +125,20 @@ try {
   });
 
   await step('strength: open inline, enter 82,5 kg x 8, tick done', async () => {
-    await click(button(`${STRENGTH}, Sätze aufklappen`));
-    await expectVisible(button(`${STRENGTH}, Sätze zuklappen`), 'row expanded');
+    await openExercise(STRENGTH);
     await expectVisible(field('KG'), 'SetEditor KG field');
     await typeInto(field('KG'), '82,5');
     await typeInto(field('WDH'), '8');
     check((await field('KG').inputValue()) === '82,5', 'KG field keeps decimal comma');
     await click(doneBox(1));
     await expectVisible(text('1/1 Sätze'), 'progress 1/1');
+    // The only set is done, so the session moves on: Brustpresse folds, the next exercise opens.
+    await expectVisible(button(`${CARDIO}, Sätze zuklappen`), 'cardio opened after the strength exercise was finished');
+    await expectVisible(button(`${STRENGTH}, Sätze aufklappen`), 'finished strength row folded');
   });
 
   await step('add a second strength set (carries weight over)', async () => {
+    await openExercise(STRENGTH); // reopen the finished exercise
     await click(text('Satz', { exact: true }));
     await expectVisible(doneBox(2), 'second set row');
     const kgs = vis(page.getByLabel('KG', { exact: true }));
@@ -153,8 +163,7 @@ try {
   });
 
   await step('cardio: km / mm:ss / Stufe, tick done', async () => {
-    await click(button(`${STRENGTH}, Sätze zuklappen`));
-    await click(button(`${CARDIO}, Sätze aufklappen`));
+    await openExercise(CARDIO); // already open: finishing the strength sets advanced to it
     await expectVisible(field('KM'), 'cardio KM field');
     await typeInto(field('KM'), '5,2');
     await typeInto(field('ZEIT (min:s)'), '25:30');
@@ -201,15 +210,34 @@ try {
     await expectVisible(text('82,5 kg', { exact: true }), 'progress top weight 82,5 kg');
     await expectVisible(text('Noch zu wenig Daten für eine Prognose', { exact: false }), 'forecast says insufficient');
     await expectNoGarbage('progress with one session');
+    await page.goBack(); // progress -> session detail
+    await page.goBack(); // detail -> Verlauf: leave a clean stack
+  });
+
+  await step('Übungen: tapping a row opens its progress, the header pencil opens the editor', async () => {
+    await goTab('Übungen');
+    await click(vis(page.getByText(STRENGTH, { exact: true })).first());
+    await expectVisible(text('82,5 kg', { exact: true }), 'progress screen with the top weight (not the editor)');
+    check((await page.getByLabel('Name', { exact: true }).filter({ visible: true }).count()) === 0, 'no editor field on the progress screen');
+    await click(button('Übung bearbeiten'));
+    await expectVisible(field('Name'), 'editor opened from the header');
+    for (let i = 0; i < 30 && (await field('Name').inputValue()) !== STRENGTH; i++) await page.waitForTimeout(100);
+    check((await field('Name').inputValue()) === STRENGTH, `editor holds ${STRENGTH}`);
+    await page.goBack();
+    await expectVisible(text('82,5 kg', { exact: true }), 'back on progress after the editor');
+    await settle(800);
+    await page.goBack();
+    await expectVisible(text(CARDIO, { exact: true }), 'back on the exercise list');
+    await expectNoGarbage('Übungen list');
+    await settle(600); // the list reloads on focus; let it finish before the next step reloads the page
   });
 
   // ---- 4. second session ---------------------------------------------------
   await step('second session: "letztes Mal" reference + prefilled weight', async () => {
     await page.goto(BASE, { waitUntil: 'load' }); // fresh nav stack; storage persists in context
     await expectVisible(button(`Gym: ${GYM}`), 'gym persisted across reload');
-    await click(row(PLAN));
-    await click(button("Los geht's"));
-    await click(button(`${STRENGTH}, Sätze aufklappen`));
+    await startPlan(PLAN);
+    await openExercise(STRENGTH);
     const kgs = vis(page.getByLabel('KG', { exact: true }));
     await expectVisible(kgs, 'KG fields');
     check((await kgs.count()) === 2, 'both sets seeded from last session');
@@ -317,7 +345,7 @@ try {
 
   // ---- 5. settings ---------------------------------------------------------
   await step('Darstellung (Dunkel / Hell / System) exists for evolved only', async () => {
-    await goTab('Einstellungen');
+    await openSettings();
     const darstellung = vis(page.getByText('DARSTELLUNG', { exact: true }));
     if (VARIANT !== 'evolved') {
       check((await darstellung.count()) === 0, `${VARIANT} is single-scheme: no Darstellung control`);
@@ -348,7 +376,7 @@ try {
 
   await step('arcade theme: no screen is offset sideways after tab switches', async () => {
     await selectTheme('arcade');
-    for (const name of ['Heute', 'Verlauf', 'Einstellungen', 'Heute']) {
+    for (const name of ['Heute', 'Verlauf', 'Pläne', 'Heute']) {
       await goTab(name);
       await page.waitForTimeout(500);
       const title = await vis(page.getByText(name, { exact: true })).first().boundingBox();
@@ -376,7 +404,7 @@ try {
   });
 
   await step('week goals: change both goals in Einstellungen -> Heute hero follows', async () => {
-    await goTab('Einstellungen');
+    await openSettings();
     await typeInto(field('Wochenziel (kg)'), '2000');
     await field('Wochenziel (kg)').blur();
     await typeInto(field('Wochenziel Cardio (km)'), '8');
@@ -389,11 +417,48 @@ try {
   });
 
   await step('gym listed in Einstellungen; archive offered (has workouts)', async () => {
-    await goTab('Einstellungen');
+    await openSettings();
     await expectVisible(text(GYM, { exact: true }), 'gym in settings');
     await click(row(GYM));
     await expectVisible(button('Archivieren'), 'Archivieren (gym has history)');
     await page.goBack();
+  });
+
+  await step('Sicherung screen: opens from Einstellungen, actions answer (web has no file system)', async () => {
+    await openSettings();
+    await click(text('Auto-Backup, Export und Import', { exact: true }));
+    await expectVisible(text('Letztes Auto-Backup'), 'Sicherung screen');
+    await expectVisible(button('Backup exportieren'), 'export action');
+    for (const action of ['Jetzt sichern', 'Backup exportieren', 'Backup importieren']) {
+      const before = dialogs.length;
+      await click(button(action));
+      for (let i = 0; i < 30 && dialogs.length === before; i++) await page.waitForTimeout(100);
+      check(dialogs.length === before + 1, `${action} answers with a dialog`);
+      check(lastDialog().includes('Browser'), `${action}: web says it is browser-unavailable (got "${lastDialog()}")`);
+    }
+    await page.goBack();
+    await expectVisible(text('DESIGN', { exact: true }), 'back on Einstellungen from Sicherung');
+    await expectNoGarbage('Sicherung');
+  });
+
+  await step('combination: long-press picks plans, "Los geht\'s" starts both, a second long-press unpicks', async () => {
+    await goTab('Heute');
+    const todayCard = vis(page.getByLabel(/^Arcade Plan, /)).first(); // never trained -> the suggested plan
+    await expectVisible(text('HEUTE DRAN', { exact: true }), 'Heute dran card');
+    check((await vis(page.getByRole('button', { name: "Los geht's" })).count()) === 0, "no Los geht's before picking");
+    await kit.longPress(todayCard);
+    await expectVisible(button("Los geht's"), "Los geht's after the long-press");
+    await kit.longPress(todayCard);
+    await expectGone(vis(page.getByRole('button', { name: "Los geht's" })), "Los geht's gone after unpicking");
+    await kit.longPress(todayCard);
+    await kit.longPress(row(PLAN));
+    await click(button("Los geht's"));
+    await expectVisible(text(`Einheit · ${GYM}`), 'combined session open');
+    await expectVisible(button(`${STRENGTH}, Sätze`), 'exercises of the second plan are in the combination');
+    kit.dialogMode = (message) => message.includes('OK = „Verwerfen“');
+    await click(button('Einheit beenden'));
+    await expectVisible(button(`Gym: ${GYM}`), 'discarded, back on Heute');
+    kit.dialogMode = 'accept';
   });
 
   // ---- 6. history over time (Playwright clock) -------------------------------
@@ -436,8 +501,7 @@ try {
 
   await step('break banner after 16 days: Später hides it, Übernehmen lowers the weights, PR shows', async () => {
     await goTab('Heute');
-    await click(row(PLAN));
-    await click(button("Los geht's"));
+    await startPlan(PLAN);
     await expectVisible(text('Du warst 16 Tage nicht im Gym'), 'break banner with 16 days');
     await expectVisible(text('Heute rund 10 % leichter starten?'), 'banner copy');
     await click(button('Später', { exact: true }));
@@ -449,10 +513,9 @@ try {
     kit.dialogMode = 'accept';
 
     // Same break, fresh session: this time apply.
-    await click(row(PLAN));
-    await click(button("Los geht's"));
+    await startPlan(PLAN);
     await expectVisible(text('Du warst 16 Tage nicht im Gym'), 'banner again for a new session');
-    await click(button(`${STRENGTH}, Sätze aufklappen`));
+    await openExercise(STRENGTH);
     const firstKg = () => vis(page.getByLabel('KG', { exact: true })).first();
     const kg0 = parseKg(await firstKg().inputValue());
     check(kg0 === 102.5, `prefilled weight before applying is 102,5 (got ${kg0})`);

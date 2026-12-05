@@ -45,9 +45,10 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
 
   // ---- diagnostics ---------------------------------------------------------
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  let currentStep = '';
+  page.on('pageerror', (e) => problems.push(`pageerror [${currentStep}]: ${e.message}`));
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console.error: ${m.text()}`);
+    if (m.type() === 'error') problems.push(`console.error [${currentStep}]: ${m.text()}`);
   });
   // Native dialogs (lib/web-alert.ts routes Alert.alert to confirm/alert).
   // accept = first non-cancel button, dismiss = cancel.
@@ -69,6 +70,7 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
   const failures = [];
   async function step(name, fn) {
     steps++;
+    currentStep = name;
     process.stdout.write(`- ${name} ... `);
     try {
       await fn();
@@ -114,10 +116,55 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
   const row = (name) => vis(page.getByRole('button', { name })).first();
 
   async function goTab(name) {
+    // Settings, Sicherung and the like are stack screens without a tab bar: step back out first.
+    const tabShown = () => tab(name).waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false);
+    for (let i = 0; i < 3 && !(await tabShown()); i++) await page.goBack();
     await tab(name).click();
     // Header text of the tab screen is unique and visible once it is active.
     await expectVisible(vis(page.getByText(name, { exact: true })), `tab ${name}`);
   }
+  /** Settings live behind the gear in the Heute header. No-op when already on the settings screen. */
+  async function openSettings() {
+    if (await vis(page.getByText('DESIGN', { exact: true })).count()) return;
+    await goTab('Heute');
+    await click(button('Einstellungen', { exact: true }));
+    await expectVisible(text('DESIGN', { exact: true }), 'settings screen (DESIGN section)');
+  }
+
+  /** Long-press the way a finger does it: press, hold past the 500 ms threshold, release. */
+  async function longPress(loc) {
+    const box = await loc.boundingBox();
+    if (!box) throw new Error('longPress: element has no bounding box');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+  }
+
+  /**
+   * From Heute: start `plan`. The suggested plan has its own "<plan> starten" button on the
+   * "Heute dran" card; any other plan starts with a tap on its row.
+   */
+  async function startPlan(plan) {
+    await goTab('Heute');
+    const todayStart = vis(page.getByRole('button', { name: `${plan} starten` }));
+    if (await todayStart.count()) await click(todayStart.first());
+    else await click(row(plan));
+    await expectVisible(text(/^Einheit · /), `session of ${plan} open`);
+  }
+
+  /**
+   * Make sure an exercise's sets are unfolded. The session opens the first exercise with open sets
+   * on its own (and the next one after an exercise is finished), so a blind tap would fold it again.
+   */
+  async function openExercise(name) {
+    const folded = button(`${name}, Sätze aufklappen`);
+    const unfolded = button(`${name}, Sätze zuklappen`);
+    await folded.or(unfolded).first().waitFor({ state: 'visible' });
+    if (await folded.isVisible()) await folded.click();
+    await expectVisible(unfolded, `${name} unfolded`);
+  }
+
   /** Lists reload after navigation and deletes; poll instead of sleeping a fixed time. */
   async function expectCount(loc, n, msg) {
     let got = -1;
@@ -143,10 +190,10 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
   /** Let animations (celebrations, count-ups, tab slides) finish before reading or shooting. */
   const settle = (ms = 700) => page.waitForTimeout(ms);
 
-  /** Pick a design card in Einstellungen and wait until it is applied. Ends on Einstellungen. */
+  /** Pick a design card in Einstellungen and wait until it is applied. Ends on the settings screen. */
   async function selectTheme(variant) {
     const { name } = THEMES[variant];
-    await goTab('Einstellungen');
+    await openSettings();
     const radio = vis(page.getByRole('radio', { name, exact: true })).last();
     await click(radio);
     // react-native-web drops accessibilityState.checked on role=radio; the checked card is the one with the 2px border.
@@ -202,10 +249,8 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
    * Pass `stopBeforeFinish` to stay on the running session (rest timer running).
    */
   async function logSession({ plan, exercise, weight, reps, stopBeforeFinish = false }) {
-    await goTab('Heute');
-    await click(row(plan));
-    await click(button("Los geht's"));
-    await click(button(`${exercise}, Sätze aufklappen`));
+    await startPlan(plan);
+    await openExercise(exercise);
     // Earlier sessions leave a carried-over second row, so address the first set explicitly.
     await typeInto(vis(page.getByLabel('KG', { exact: true })).first(), de(weight));
     await typeInto(vis(page.getByLabel('WDH', { exact: true })).first(), String(reps));
@@ -223,6 +268,7 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
     if (problems.length && !failures.some((f) => f.startsWith('no console'))) {
       failures.push(`console/page errors:\n  ${problems.join('\n  ')}`);
     }
+    for (const pr of problems) console.log(`  ! ${pr.slice(0, 400)}`);
     await browser.close();
     console.log(`\n${steps} steps, ${assertions} assertions, ${failures.length} failure(s)`);
     if (failures.length) {
@@ -253,6 +299,10 @@ export async function createKit({ viewport = { width: 412, height: 915 }, clockS
     click,
     row,
     goTab,
+    openSettings,
+    longPress,
+    startPlan,
+    openExercise,
     expectCount,
     typeInto,
     settle,

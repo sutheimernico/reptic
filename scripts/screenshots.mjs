@@ -32,7 +32,7 @@ const BRUST = 'Brustpresse';
 const BEIN = 'Beinpresse';
 
 const kit = await createKit({ viewport: toViewport(SIZES[0]), clockStart: daysBefore(61), shots: OUT });
-const { page, step, check, expectVisible, vis, button, text, field, click, row, goTab, typeInto, settle } = kit;
+const { page, step, check, expectVisible, vis, button, text, field, click, row, goTab, typeInto, settle, openSettings, startPlan, openExercise } = kit;
 
 rmSync(OUT, { recursive: true, force: true });
 
@@ -129,7 +129,7 @@ try {
     await click(vis(page.getByText(CARDIO, { exact: true })).last());
     await click(button('Speichern'));
     await expectVisible(text(PLAN, { exact: true }), 'plan in list');
-    await goTab('Einstellungen');
+    await openSettings();
     await typeInto(field('Wochenziel (kg)'), '2500');
     await field('Wochenziel (kg)').blur();
     await typeInto(field('Wochenziel Cardio (km)'), '10');
@@ -145,9 +145,8 @@ try {
     const tick1 = () => vis(page.getByRole('checkbox', { name: 'Satz 1 erledigt' })).first();
     async function session(exercise, weight, reps, cardio = false) {
       await goTab('Heute');
-      await click(row(PLAN));
-      await click(button("Los geht's"));
-      await click(button(`${exercise}, Sätze aufklappen`));
+      await startPlan(PLAN);
+      await openExercise(exercise);
       await typeInto(firstKg(), de(weight));
       await typeInto(firstReps(), String(reps));
       await click(tick1());
@@ -203,12 +202,11 @@ try {
         // Heute before this week's training, then the session with break banner and PR.
         await goTab('Heute');
         await snap('heute-week-start');
-        await click(row(PLAN));
-        await click(button("Los geht's"));
+        await startPlan(PLAN);
         await expectVisible(text(/Du warst \d+ Tage nicht im Gym/), 'break banner');
         await snap('session-break-banner');
         await click(button('Übernehmen', { exact: true }));
-        await click(button(`${BRUST}, Sätze aufklappen`));
+        await openExercise(BRUST);
         await snap('session-expanded-lowered');
         best += 2.5;
         await typeInto(vis(page.getByLabel('KG', { exact: true })).first(), de(best));
@@ -253,14 +251,14 @@ try {
           [BEIN, 'progress-insufficient'],
         ]) {
           await click(vis(page.getByText(name, { exact: true })).first());
-          await click(button('Fortschritt ansehen'));
-          await click(button('1RM', { exact: true })); // the chart opens on the weight metric
+                await click(button('1RM', { exact: true })); // the chart opens on the weight metric
           await expectVisible(text('geschätztes 1RM (e1RM)', { exact: false }), 'progress loaded');
           await snap(shot, 3800); // the chart draws and fades its forecast in over ~3 s in warm
           await scrollToEnd();
           await snap(`${shot}-bottom`);
-          await goBack();
+          await click(button('Übung bearbeiten'));
           await snap(`exercise-edit-${name === BRUST ? 'brust' : 'bein'}`);
+          await goBack();
           await goBack();
         }
 
