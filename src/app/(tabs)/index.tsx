@@ -151,7 +151,9 @@ export default function HeuteScreen() {
         />
       ) : (
         <>
-          <Card>
+          <Card
+            // Same selected look as the plan rows below, so a picked combination reads as one set.
+            style={selected.includes(todayPlan.id) ? { backgroundColor: c.backgroundSelected, borderColor: c.accent } : undefined}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               HEUTE DRAN
             </ThemedText>
