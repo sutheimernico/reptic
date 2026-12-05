@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { StrengthInsights } from '@/components/strength-insights';
 import { ThemedText } from '@/components/themed-text';
@@ -73,11 +73,14 @@ export default function ExerciseProgressScreen() {
           title: name || 'Fortschritt',
           // Editing lives here now: the exercise list opens the progress first.
           headerRight: () => (
-            <IconButton
-              name="create-outline"
-              accessibilityLabel="Übung bearbeiten"
-              onPress={() => router.push({ pathname: '/exercise/edit', params: { id: String(exerciseId) } })}
-            />
+            // The web header leaves no inset on the right (native toolbars add their own).
+            <View style={Platform.OS === 'web' ? styles.headerRightWeb : undefined}>
+              <IconButton
+                name="create-outline"
+                accessibilityLabel="Übung bearbeiten"
+                onPress={() => router.push({ pathname: '/exercise/edit', params: { id: String(exerciseId) } })}
+              />
+            </View>
           ),
         }}
       />
@@ -150,6 +153,7 @@ export default function ExerciseProgressScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerRightWeb: { marginRight: Spacing.three },
   container: { flex: 1 },
   body: {
     padding: Spacing.four,
